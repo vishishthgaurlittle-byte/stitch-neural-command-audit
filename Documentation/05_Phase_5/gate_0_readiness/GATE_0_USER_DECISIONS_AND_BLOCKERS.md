@@ -3,11 +3,11 @@
 - **Document ID:** `P5-GATE0-002`
 - **Project:** KAATYA / AI Command Centre
 - **Date:** `2026-12-04`
-- **Rule:** No option is selected on the user's behalf. All five `DEC-5B-*` items remain **`USER DECISION REQUIRED`**.
+- **Rule:** No option is selected on the user's behalf. `DEC-5B-03` and `DEC-5B-05` (`Option C`) are now **`APPROVED — USER CONFIRMED`** (design-only; implementation remains unauthorized). `DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`, and `DEC-5B-06` remain pending user approval.
 
 ---
 
-## 1. Five Open Security-Design Decisions (`DEC-5B-01` – `DEC-5B-05`)
+## 1. Approved vs. Open Security-Design Decisions (`DEC-5B-01` – `DEC-5B-06`)
 
 ### `DEC-5B-01` — SQLite Anti-Rollback & Trust-Anchor Strategy
 - **Available Documented Options:**
@@ -29,13 +29,12 @@
 - **Information Needed for User to Decide:** Exact numeric currency caps (per-op, daily, monthly), cooldown, and confirmation preference.
 
 ### `DEC-5B-03` — Log Retention, Rotation & Disk Quota
-- **Available Documented Options:** User-defined retention duration (days), single-file rotation size (MiB), total disk quota (MiB) for `%LOCALAPPDATA%\KAATYA\logs\`, and operational vs. security-audit purge priority.
-- **Security & Operational Consequences:** Bounds disk usage on the `150 GiB` HDD while preserving `SCR-11` security accountability; fail-closed/ring-buffer behavior drops verbose diagnostics before security alerts when full.
-- **Dependencies:** None technical.
-- **Work Packages Blocked:** `WP-5B-01` (final config).
-- **Information Needed for User to Decide:** Exact retention days, max file MiB, and total log cap MiB.
+- **Status:** **`APPROVED — USER CONFIRMED`** *(Design decision only; does NOT authorize implementation.)*
+- **Approved Values:** Retention `90 days`; max individual log file `25 MiB`; total log-storage quota `500 MiB` (`400 MiB` ordinary operational logs + `100 MiB` reserved security audit logs).
+- **Remaining Unapproved Sub-Policy:** See `DEC-5B-06` (`RECOMMENDED POLICY — PENDING USER APPROVAL`).
 
 ### `DEC-5B-04` — `EventRouter` Deferred Queue Depth & TTL
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-05`)*
 - **Available Documented Options:** User-defined max queued event count, expiry TTL (seconds/minutes), and overflow behavior (reject low-priority background events while preserving cancel/security events).
 - **Security & Operational Consequences:** Prevents unbounded memory/SQLite growth during `~15–35s` HDD Coordinator unload/reload cycles (`UD-MP4B-001`).
 - **Dependencies:** `UD-MP4B-001` Alternative B lifecycle timing.
@@ -43,14 +42,21 @@
 - **Information Needed for User to Decide:** Exact max queue depth and event TTL.
 
 ### `DEC-5B-05` — DACL Access & Recovery Policy (`%LOCALAPPDATA%\KAATYA\run\`, `logs\`)
-- **Available Documented Options:**
-  - **Opt A:** Current-user owner SID only (`FILE_ALL_ACCESS`).
-  - **Opt B:** Current-user owner SID + `SYSTEM` (Read/Delete).
-  - **Opt C:** Current-user owner SID + `SYSTEM` + `Administrators`.
-- **Security & Operational Consequences:** All options disable inheritance (`PROTECTED_DACL_SECURITY_INFORMATION`) and grant **zero** ACEs to `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`. Opt A minimizes principal surface (admin recovery requires `SeTakeOwnershipPrivilege`); Opt B/C add OS/admin recovery convenience while acknowledging `SYSTEM`/`Administrators` already hold host-level privileges (`SeDebugPrivilege`/`SeBackupPrivilege`).
-- **Dependencies:** `DEP-5B-03` (Win10 DACL APIs).
-- **Work Packages Blocked:** `WP-5B-01` (independent of Coordinator model and memory reserve).
-- **Information Needed for User to Decide:** Preference between Opt A (strict owner-only), Opt B (owner + `SYSTEM`), or Opt C (owner + `SYSTEM` + `Administrators`).
+- **Status:** **`APPROVED — USER CONFIRMED: Option C`** *(Design decision only; does NOT authorize implementation.)*
+- **Approved Principals (`Option C`):** Current KAATYA user (permitted), `SYSTEM` (permitted), `Administrators` (permitted).
+- **Mandatory Invariants:** Protected DACL (`PROTECTED_DACL_SECURITY_INFORMATION`, inheritance disabled), explicit ACEs only, owner SID == current user SID, **zero** ACEs for `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`. Do not broaden access beyond approved principals without a new user decision.
+- **Dependencies:** `DEP-5B-03` (Win10 DACL APIs — `UNVERIFIED`).
+
+### `DEC-5B-06` — Security Audit-Log Reserve Exhaustion Policy (`100 MiB` Reserve Full)
+- **Status:** **`RECOMMENDED POLICY — PENDING USER APPROVAL`** *(Blocks `WP-5B-01` final error-handling behavior; not implemented, tested, or technically proven.)*
+- **Recommended Policy:**
+  1. Ordinary operational logs may rotate/discard oldest eligible records within their `400 MiB` allocation, subject to the `90-day` retention policy.
+  2. Security audit records must not be silently discarded to make room for new records.
+  3. Issue a visible warning when the `100 MiB` security reserve approaches capacity.
+  4. If the `100 MiB` security reserve becomes full, security-sensitive actions requiring an audit record fail closed until recording is available again.
+  5. Ordinary, non-security-critical functionality continues where safe.
+  6. Logging failures and quota-exhaustion events are surfaced through a fallback alert mechanism.
+- **Remaining Engineering Details to Specify Later:** Actions requiring mandatory audit records, warning thresholds, recovery after space becomes available, logging-service failure handling, bounded emergency buffer need, and interaction between `90-day` retention and the `100 MiB` reserved security allocation.
 
 ---
 

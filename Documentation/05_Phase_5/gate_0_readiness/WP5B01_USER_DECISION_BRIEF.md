@@ -4,10 +4,11 @@
 - **Project:** KAATYA / AI Command Centre
 - **Workspace:** `A:\MASTER AI`
 - **Date:** `2026-12-04`
-- **Baseline Commit:** `b6ef8b1f0d677d0d07a82c3bccdea8f2ca5c9793` (`main`)
+- **Baseline Commit:** `e9079ed24a53446cabe43f6692d2420cd489a23c` (`main`)
 - **Governance Status:**
-  - `DEC-5B-03`: **`PENDING USER DECISION`**
-  - `DEC-5B-05`: **`PENDING USER DECISION`**
+  - `DEC-5B-03`: **`APPROVED — USER CONFIRMED`** (`90 days`, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve; design-only)
+  - `DEC-5B-05`: **`APPROVED — USER CONFIRMED: Option C`** (Current KAATYA user + `SYSTEM` + `Administrators`, protected DACL; design-only)
+  - `DEC-5B-06` (`100 MiB` security audit-reserve exhaustion policy): **`RECOMMENDED POLICY — PENDING USER APPROVAL`**
   - Gate 0: **`NOT PASSED — AWAITING EXPLICIT USER AUTHORIZATION`**
   - `WP-5B-01` implementation: **`NOT STARTED / NOT AUTHORIZED`**
 
@@ -50,13 +51,28 @@ This brief provides the verified technical trade-offs needed for you to decide *
 | **Risks of Excessive Growth** | Very low; rotates aggressively | Low if quota enforced across both Rust & sidecar streams | Higher if verbose sidecar `stdout`/`stderr` floods rotation |
 | **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs; audit preservation depends on unresolved category-allocation rule | Rarely hits quota unless verbose sidecar tracing is enabled |
 
-### 2.3 Required User Decision (`DEC-5B-03` — Unfilled)
+### 2.3 Recorded User Decision (`DEC-5B-03` — `APPROVED — USER CONFIRMED`, Design-Only)
 
-Please specify your chosen values:
+- Retention period: **`90 days`**
+- Maximum individual log file size: **`25 MiB`**
+- Total log storage quota: **`500 MiB`**
+- Ordinary operational log allocation: **`400 MiB`**
+- Reserved security audit log allocation: **`100 MiB`** (`400 MiB + 100 MiB = 500 MiB`)
 
-- Retention: `___` days.
-- Maximum individual log file: `___` MiB.
-- Total log-storage quota: `___` MiB.
+### 2.4 Remaining Unapproved Sub-Policy (`DEC-5B-06` — `RECOMMENDED POLICY — PENDING USER APPROVAL`)
+
+Although the `400 MiB` / `100 MiB` split is approved, behavior when the `100 MiB` security audit-log reserve becomes full is **not yet approved** (and is not implemented, tested, or technically proven):
+
+1. Ordinary operational logs may rotate or discard their oldest eligible records within their `400 MiB` allocation, subject to the approved `90-day` retention policy.
+2. Security audit records must not be silently discarded to make room for new records.
+3. When the security reserve approaches capacity, KAATYA should issue a visible warning.
+4. If the security reserve becomes full, security-sensitive actions that require an audit record should fail closed until recording is available again.
+5. Ordinary, non-security-critical functionality should continue where safe.
+6. Logging failures and quota-exhaustion events should themselves be surfaced through an appropriate fallback alert mechanism.
+
+**Remaining Engineering Details to Specify Later:** Which actions require mandatory security audit records; exact warning thresholds; how the system recovers after space becomes available; how logging-service failures are handled; whether any bounded emergency buffer is needed; and how the `90-day` retention rule interacts with the `100 MiB` reserved security allocation.
+
+**Remaining User Decision (`DEC-5B-06`):** Approve recommended `100 MiB` security audit-reserve exhaustion policy? **`PENDING USER APPROVAL`**
 
 ---
 
@@ -82,6 +98,10 @@ Regardless of whether you choose A, B, or C, the documented architecture require
 
 *Note:* None of Options A, B, or C is universally "safest" across every threat/recovery trade-off; KAATYA's architecture does **not** assume `SYSTEM` or `Administrators` access is required (`DEP-5B-03` Win10 API verification remains `UNVERIFIED` until Gate 1/Phase 6).
 
-### 3.3 Required User Decision (`DEC-5B-05` — Unfilled)
+### 3.3 Recorded User Decision (`DEC-5B-05` — `APPROVED — USER CONFIRMED: Option C`, Design-Only)
 
-`DEC-5B-05 selection: A / B / C`
+- **Selected Option:** **`Option C`**
+  - Current KAATYA user: **permitted**
+  - `SYSTEM`: **permitted**
+  - `Administrators`: **permitted**
+- Apply the documented protected-DACL (`PROTECTED_DACL_SECURITY_INFORMATION`) and explicit-ACE requirements (zero ACEs for `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`). Do **not** broaden access beyond these approved principals without a new decision.

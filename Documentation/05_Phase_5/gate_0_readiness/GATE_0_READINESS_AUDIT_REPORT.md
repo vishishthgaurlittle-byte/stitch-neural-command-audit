@@ -16,8 +16,20 @@
 ## 1. Verdict Rationale & Evidence Basis
 
 1. **Documentation & Traceability Complete:** MP-5A security documentation (`becc5a2b53d03ca4b0bf0808bbd304df1f3a3d32`) is `CLOSED / ACCEPTED WITH LISTED OBSERVATION`, and MP-5B planning documentation (`ac477b0156a5c24366342785d75333c6de2ef35f`) is `READY FOR FINAL ACCEPTANCE / CLOSEOUT` (explicitly accepted by the user). All `8` findings, `15` original controls, `11` proposed controls, `7` work packages (`WP-5B-01`–`07`), and `35` future tests (`SEC-TEST-A01`–`H03`) are fully traced.
-2. **Why Not `READY FOR USER AUTHORIZATION` Unconditionally:** Five security-design user decisions (`DEC-5B-01`–`DEC-5B-05`) remain unresolved (`USER DECISION REQUIRED`), five technical dependencies (`DEP-5B-01`–`05`) remain `UNVERIFIED` (with `App\src-tauri` absent: `APP_SRC_TAURI_EXISTS=False`), and `RUNNING_AI_PROCS=0` (no runtime probes or tests executed).
-3. **Why `CONDITIONALLY READY — USER DECISIONS REQUIRED`:** The project is ready for the user to review and issue **scoped Gate 0 authorization** *conditioned on* resolving the applicable `DEC-5B-*` decisions for the specific work package(s) being authorized, while keeping `DEP-5B-01`–`05` gated at Gate 1/Gate 2 prior to implementation.
+2. **Why Not `READY FOR USER AUTHORIZATION` Unconditionally:** Four security-design decisions remain pending (`DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`, and `DEC-5B-06` `100 MiB` security audit-reserve exhaustion policy), five technical dependencies (`DEP-5B-01`–`05`) remain `UNVERIFIED` (with `App\src-tauri` absent: `APP_SRC_TAURI_EXISTS=False`), and `RUNNING_AI_PROCS=0` (no runtime probes or tests executed).
+3. **Why `CONDITIONALLY READY — USER DECISIONS REQUIRED`:** `DEC-5B-03` (`90` days, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve) and `DEC-5B-05` (`Option C`: Current user + `SYSTEM` + `Administrators`) are now **`APPROVED — USER CONFIRMED`** (design-only). The project is ready for the user to approve the remaining `DEC-5B-06` recommended policy (for `WP-5B-01`) and issue scoped Gate 0 authorization, while `DEP-5B-01`–`05` remain gated at Gate 1/Gate 2 prior to implementation.
+
+---
+
+## 1A. Final Gate 0 Decision Summary
+
+| Category | Current Status |
+|---|---|
+| **Decisions Now Approved (Design-Only)** | `DEC-5B-03` (`90` days, `25 MiB` max file, `500 MiB` total = `400 MiB` op + `100 MiB` audit reserve); `DEC-5B-05` (`Option C`: Current user + `SYSTEM` + `Administrators`, protected DACL) |
+| **Decisions Still Pending** | `DEC-5B-06` (`RECOMMENDED POLICY — PENDING USER APPROVAL` for `100 MiB` audit reserve full); `DEC-5B-01` (SQLite anti-rollback); `DEC-5B-02` (cloud spending caps); `DEC-5B-04` (`EventRouter` queue depth/TTL); `UD-MP4B-002` (numeric reserve); `UD-MP4B-003` (final Coordinator model) |
+| **Technical Dependencies Still Unverified** | `DEP-5B-01` (`BLOCKED`/`UNVERIFIED`: `App\src-tauri` absent); `DEP-5B-02` (`UNVERIFIED`: `b12864` socket/`Host`/`/shutdown`/key-read); `DEP-5B-03` (`UNVERIFIED`: Win10 JobObject/TCP/reparse/DACL APIs); `DEP-5B-04` (`UNVERIFIED`: TPM 2.0); `DEP-5B-05` (`UNVERIFIED`: Vite dev port); `DEP-5B-06` (`OUT OF SCOPE`) |
+| **Work Packages Ready / Conditionally Ready / Blocked** | **Conditionally Ready for Scoped Auth:** `WP-5B-01` (once `DEC-5B-06` approved; `DEP-5B-02`/`03` verified at Gate 1), `WP-5B-02`, `WP-5B-03`, `WP-5B-04` (after `WP-5B-01`). **Blocked:** `WP-5B-05` (`DEC-5B-01`, `04`, Alt B validation), `WP-5B-06` (`DEP-5B-01` scaffold), `WP-5B-07` (`DEC-5B-02`). |
+| **Exact Remaining Requirements for Gate 0** | Explicit Gate 0 Category 1 Global Authorization (scope, permitted files/subsystems, exclusions) + approval of `DEC-5B-06` (for `WP-5B-01`) and/or `DEC-5B-01`/`04` (for `WP-5B-05`) / `DEC-5B-02` (for `WP-5B-07`). |
 
 ---
 
