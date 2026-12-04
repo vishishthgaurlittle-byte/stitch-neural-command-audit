@@ -5,7 +5,7 @@
 - **Workspace:** `A:\MASTER AI`
 - **Date:** `2026-12-04`
 - **Repository / Branch:** `vishishthgaurlittle-byte/stitch-neural-command-audit` (`main`)
-- **Authoritative Baseline:** `e85b852d53bdcd9707899bcc1c7b702528ca2ff2`
+- **Authoritative Baseline:** `3493b6d21a480ae2465f8ef82c4de2af72ecf947`
 - **Proposal Status:** **`NOT APPROVED — AWAITING EXPLICIT USER REVIEW AND SIGN-OFF`**
 - **Gate 0 Status:** **`NOT PASSED — AWAITING EXPLICIT USER AUTHORIZATION`**
 
@@ -67,7 +67,12 @@ This document presents a **proposed, user-reviewable Gate 0 authorization** for 
   - `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\GATE_1_VALIDATION_REPORT.md`
   - **Probe Implementation Path — User Must Select Exactly One Option in Section 8 (Unselected Alternative Remains Prohibited):**
     - **Python Option:** `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe.py`
-    - **Rust Option:** `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\Cargo.toml`, `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\src\main.rs`, and build-output directory `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\target\`
+    - **Rust Option:**
+      - `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\Cargo.toml`
+      - `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\Cargo.lock` *(may be generated and modified only if Rust is the user-selected option)*
+      - `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\src\main.rs`
+      - `A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\target\` *(permitted build-output directory)*
+    - **Rust Dependency & Build Restrictions:** No additional Rust source files, build scripts, workspace members, or output directories are permitted. No network dependency downloads are permitted during the authorized probe execution; use only dependencies already available locally (if a required dependency is missing, stop and request separate approval).
   - No additional source files, build outputs, helper scripts, or directories are permitted unless individually listed or separately approved.
 - `%LOCALAPPDATA%\KAATYA_GATE1_PROBE\` *(NOT YET EXISTING — requires user approval of this exact disposable path before creation)*:
   - `%LOCALAPPDATA%\KAATYA_GATE1_PROBE\run\` (disposable test key files for `DEP-5B-02` / `DEP-5B-03` DACL checks)
@@ -101,7 +106,7 @@ All Gate 1 validation probes (if separately authorized) must obey:
 Preserved from `MP5_SECURITY_REMEDIATION_MASTER_SPECIFICATION.md` (`P5-SEC-REM-001` Sec 3.1):
 1. **`TB-1` (WebView2 UI <-> Tauri IPC / Rust Core):** Untrusted renderer content <-> Rust Core IPC *(excluded)*.
 2. **`TB-2` (Model Output <-> Tool Authorization Layer):** Untrusted LLM output <-> Rust Core validation *(excluded)*.
-3. **`TB-3` (Rust Core <-> Local Sidecar HTTP/Process):** Rust Core <-> `llama-server.exe` (`b12864`) *(in-scope for `DEP-5B-02` read-only `--api-key-file` probe only)*.
+3. **`TB-3` (Process / Probe <-> Local Sidecar):** **Narrow validation exception only** for the standalone Gate 1 probe harness (`gate1_probe.py` or `gate1_probe\`) communicating with its own probe-spawned `A:\MASTER AI\Runtime_And_Tools\llama.cpp\llama-server.exe` (`b12864`) for `DEP-5B-02` `--api-key-file` read-timing validation (paired with the narrow `TB-4` loopback exception to `127.0.0.1:<probe_port>`). **Future Rust Core-to-sidecar production integration, Rust Core implementation, and general sidecar testing remain strictly outside this authorization.**
 4. **`TB-4` (Localhost Network <-> Sidecar Port):** **Narrow validation exception only** for `DEP-5B-02` test HTTP requests strictly to `127.0.0.1` on the probe-selected port of the probe-owned `llama-server.exe` process. External network access, LAN/wildcard binding, unrelated local services, production KAATYA processes, general localhost security testing, and production network changes remain **strictly prohibited**.
 5. **`TB-5` (Rust Core / Sidecar <-> Windows NTFS & OS):** Filesystem paths, DACLs, temp secrets, logs *(in-scope for `DEP-5B-03` disposable probe under `%LOCALAPPDATA%\KAATYA_GATE1_PROBE\` only)*.
 6. **`TB-6` (Rust Core <-> Cloud Provider API):** Outbound HTTPS & DPAPI *(excluded)*.
@@ -139,8 +144,10 @@ A. Gate 1 validation-only authorization — proposed, not approved:
        - Select EXACTLY ONE probe implementation path (unselected option remains PROHIBITED):
          [ ] Python: A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe.py
          [ ] Rust:   A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\Cargo.toml,
+                     A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\Cargo.lock,
                      A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\src\main.rs,
                      and build output A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe\target\
+                     (offline/local dependencies only; no network downloads; no extra files/crates)
 
 B. DEC-5B-06 engineering documentation — proposed, not approved:
    [ ] Authorize documentation-only completion of DEC-5B-06 engineering specifications
