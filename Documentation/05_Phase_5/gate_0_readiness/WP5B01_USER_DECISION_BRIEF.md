@@ -6,20 +6,20 @@
 - **Date:** `2026-12-04`
 - **Baseline Commit:** `597c42364bf1f0e1ee5d7bd687773594a6882c40` (`main`)
 - **Governance Status:**
-  - `DEC-5B-03`: **`APPROVED — USER CONFIRMED`** (`90 days`, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve; design-only)
-  - `DEC-5B-05`: **`APPROVED — USER CONFIRMED: Option C`** (Current KAATYA user + `SYSTEM` + `Administrators`, protected DACL; design-only)
-  - `DEC-5B-06` (`100 MiB` security audit-reserve exhaustion policy): **`RECOMMENDED POLICY — PENDING USER APPROVAL`**
-  - Gate 0: **`NOT PASSED — AWAITING EXPLICIT USER AUTHORIZATION`**
+  - `DEC-5B-03`: **`DEC-5B-03 — APPROVED — USER CONFIRMED — DESIGN ONLY`** (`90 days`, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve)
+  - `DEC-5B-05`: **`DEC-5B-05 — APPROVED — USER CONFIRMED — DESIGN ONLY`** (`Option C`: Current KAATYA user + `SYSTEM` + `Administrators`, protected DACL)
+  - `DEC-5B-06`: **`DEC-5B-06 — APPROVED — USER CONFIRMED — DESIGN ONLY`** (`100 MiB` security audit-reserve exhaustion policy; engineering details unresolved)
+  - Gate 0: **`NOT PASSED — AWAITING EXPLICIT USER IMPLEMENTATION AUTHORIZATION`**
   - `WP-5B-01` implementation: **`NOT STARTED / NOT AUTHORIZED`**
 
 ---
 
 ## 1. Purpose & Independence Boundary
 
-This brief records the verified technical trade-offs and approved design selections for **`DEC-5B-03`** (`APPROVED — USER CONFIRMED`) and **`DEC-5B-05`** (`APPROVED — USER CONFIRMED: Option C`), together with the remaining pending decision **`DEC-5B-06`** (`100 MiB` security audit-reserve exhaustion policy) for `WP-5B-01` (Secrets, DACLs & Unified Redacted Logging).
+This brief records the verified technical trade-offs and approved design selections for **`DEC-5B-03`**, **`DEC-5B-05`** (`Option C`), and **`DEC-5B-06`** (`100 MiB` security audit-reserve exhaustion policy), all **`APPROVED — USER CONFIRMED — DESIGN ONLY`** for `WP-5B-01` (Secrets, DACLs & Unified Redacted Logging).
 
 - **Independent of Model & Memory Choices:** `DEC-5B-03`, `DEC-5B-05`, and `DEC-5B-06` are completely independent of `UD-MP4B-003` (Coordinator model selection) and `UD-MP4B-002` (numeric memory reserve).
-- **No Authorization Implied:** Recording `DEC-5B-03` and `DEC-5B-05` (`Option C`) as design decisions does **not** authorize `WP-5B-01` implementation or pass Gate 0; Gate 0 authorization remains a separate explicit step.
+- **No Authorization Implied:** Recording `DEC-5B-03`, `DEC-5B-05`, and `DEC-5B-06` as design decisions does **not** authorize `WP-5B-01` implementation or pass Gate 0; `WP-5B-01` still requires `DEP-5B-02`/`03` validation, `DEC-5B-06` engineering specification, and separate explicit Gate 0 implementation authorization.
 
 ---
 
@@ -38,7 +38,7 @@ This brief records the verified technical trade-offs and approved design selecti
      - `100 MiB` reserved security audit log allocation.
      - `500 MiB` combined directory quota (`400 MiB + 100 MiB = 500 MiB`).
      - This allocation is **user-approved, design-only, and not implemented or tested**.
-   - **When the `100 MiB` security audit reserve becomes full:** The behavior when the `100 MiB` security audit reserve becomes full remains **`DEC-5B-06` (`RECOMMENDED POLICY — PENDING USER APPROVAL`)**, detailed in Section 2.4. Deleting old security audit records is not always safe because it can erase earlier forensic/audit evidence.
+   - **When the `100 MiB` security audit reserve becomes full:** Governed by **`DEC-5B-06 — APPROVED — USER CONFIRMED — DESIGN ONLY`** (Section 2.4). Deleting old security audit records is never permitted silently because it can erase earlier forensic/audit evidence.
    - **Disk-full / unwritable fallback:** Surface in-memory critical security alerts rather than crashing or spilling unredacted data to `%TEMP%`.
 6. **Crash and power-loss durability (`UNVERIFIED`):**
    - Distinguish four distinct durability stages: (a) data accepted by the application logger in user-space memory, (b) data written to OS filesystem/page buffers, (c) data explicitly flushed toward the storage device (`FlushFileBuffers` / `sync_all`), and (d) data actually recoverable after abnormal termination or power loss.
@@ -53,7 +53,7 @@ This brief records the verified technical trade-offs and approved design selecti
 | **Troubleshooting Usefulness** | Limited; multi-day issues or repeated Alt B restarts may rotate out quickly | Good balance for multi-day troubleshooting and Phase 6 integration debugging | Best for long-running Phase 6 diagnostics and intermittent HDD/sidecar faults |
 | **Privacy & Exposure Considerations** | Lowest residual prompt/metadata history on disk | Moderate history; relies strictly on `SEC-SC-25-PROPOSED` redaction & DACLs | Largest history on disk; any pre-redaction native DLL crash dump or unredacted debug field persists longer |
 | **Risks of Excessive Growth** | Very low; rotates aggressively | Low if quota enforced across both Rust & sidecar streams | Higher if verbose sidecar `stdout`/`stderr` floods rotation |
-| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs within `400 MiB`; `100 MiB` security audit-reserve exhaustion behavior governed by `DEC-5B-06` (`PENDING USER APPROVAL`) | Rarely hits quota unless verbose sidecar tracing is enabled |
+| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs within `400 MiB`; `100 MiB` security audit-reserve exhaustion behavior governed by `DEC-5B-06` (`APPROVED — DESIGN ONLY`) | Rarely hits quota unless verbose sidecar tracing is enabled |
 
 ### 2.3 Recorded User Decision (`DEC-5B-03` — `APPROVED — USER CONFIRMED`, Design-Only)
 
@@ -63,20 +63,24 @@ This brief records the verified technical trade-offs and approved design selecti
 - Ordinary operational log allocation: **`400 MiB`**
 - Reserved security audit log allocation: **`100 MiB`** (`400 MiB + 100 MiB = 500 MiB`)
 
-### 2.4 Remaining Unapproved Sub-Policy (`DEC-5B-06` — `RECOMMENDED POLICY — PENDING USER APPROVAL`)
+### 2.4 Recorded User Decision (`DEC-5B-06 — APPROVED — USER CONFIRMED — DESIGN ONLY`)
 
-Although the `400 MiB` / `100 MiB` split is approved, behavior when the `100 MiB` security audit-log reserve becomes full is **not yet approved** (and is not implemented, tested, or technically proven):
+The user explicitly stated: **"I approve DEC-5B-06."** *(Not implemented, tested, or technically proven.)*
 
-1. Ordinary operational logs may rotate or discard their oldest eligible records within their `400 MiB` allocation, subject to the approved `90-day` retention policy.
-2. Security audit records must not be silently discarded to make room for new records.
-3. When the security reserve approaches capacity, KAATYA should issue a visible warning.
-4. If the security reserve becomes full, security-sensitive actions that require an audit record should fail closed until recording is available again.
-5. Ordinary, non-security-critical functionality should continue where safe.
-6. Logging failures and quota-exhaustion events should themselves be surfaced through an appropriate fallback alert mechanism.
+1. Warn the user before the `100 MiB` security audit reserve becomes full.
+2. Never silently delete security audit records to make room.
+3. If required audit recording is unavailable, temporarily block security-sensitive actions that require that audit record.
+4. Continue safe ordinary functionality wherever possible.
+5. Alert the user when logging fails or the security reserve is exhausted.
+6. Resume affected functionality safely after logging capacity is restored.
 
-**Remaining Engineering Details to Specify Later:** Which actions require mandatory security audit records; exact warning thresholds; how the system recovers after space becomes available; how logging-service failures are handled; whether any bounded emergency buffer is needed; and how the `90-day` retention rule interacts with the `100 MiB` reserved security allocation.
-
-**Remaining User Decision (`DEC-5B-06`):** Approve recommended `100 MiB` security audit-reserve exhaustion policy? **`PENDING USER APPROVAL`**
+**Unresolved Engineering Details Requiring Specification & Validation (Do Not Invent Values):**
+- Warning thresholds and escalation behavior.
+- Definition and classification of mandatory-audit actions.
+- Logger failure behavior and fallback alert mechanism.
+- Recovery procedure after capacity is restored.
+- Handling of emergency records and concurrent writes.
+- Interaction between the `90-day` retention rule and the `100 MiB` reserved capacity.
 
 ---
 

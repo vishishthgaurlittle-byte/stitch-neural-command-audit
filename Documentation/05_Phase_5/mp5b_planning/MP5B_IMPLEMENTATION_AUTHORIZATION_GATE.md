@@ -57,7 +57,7 @@
 
 | Work Package | Global Gate 0 Req? | Package-Specific Decisions / Dependencies Required | Blocked If Unresolved? |
 |---|---|---|---|
-| `WP-5B-01` | **Yes** | `DEC-5B-03` (`APPROVED`: `90d`, `25 MiB`, `500 MiB` = `400+100`), `DEC-5B-05` (`APPROVED: Opt C`), `DEC-5B-06` (`PENDING USER APPROVAL`), `DEP-5B-02` (`b12864` key-read timing), `DEP-5B-03` | Yes (blocks `WP-5B-01` only) |
+| `WP-5B-01` | **Yes** | `DEC-5B-03` (`APPROVED — DESIGN ONLY`: `90d`, `25 MiB`, `500 MiB` = `400+100`), `DEC-5B-05` (`APPROVED — DESIGN ONLY: Opt C`), `DEC-5B-06` (`APPROVED — DESIGN ONLY`; eng details unresolved), `DEP-5B-02` (`b12864` key-read timing), `DEP-5B-03` | Yes (blocks `WP-5B-01` only until Gate 0 auth + `DEP-5B-02`/`03` validation) |
 | `WP-5B-02` | **Yes** | `WP-5B-01` audit sink, `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`) | Yes (blocks `WP-5B-02` only) |
 | `WP-5B-03` | **Yes** | `WP-5B-01`, `WP-5B-02`, `DEP-5B-02` (socket/`Host`), `DEP-5B-03` (JobObject/`GetExtendedTcpTable`) | Yes (blocks `WP-5B-03` only) |
 | `WP-5B-04` | **Yes** | `WP-5B-01`, `WP-5B-02` | Yes (blocks `WP-5B-04` only) |
@@ -75,14 +75,14 @@ KAATYA MP-5B FUTURE AUTHORIZATION RECORD (NOT SIGNED / NOT AUTHORIZED)
 - Approved Scope: _______________________________________________________________
 - Permitted Files & Subsystems: _________________________________________________
 - Explicit Exclusions: __________________________________________________________
-- Required User Decisions Already Resolved:
-  - DEC-5B-03 (Log retention/rotation/quota): APPROVED (`90d`, `25 MiB`, `500 MiB` = `400 MiB` op + `100 MiB` audit)
-  - DEC-5B-05 (DACL access & recovery policy): APPROVED (`Option C`: Current user + `SYSTEM` + `Administrators`)
+- Required User Decisions Already Resolved (Design-Only):
+  - DEC-5B-03 (Log retention/rotation/quota): APPROVED — USER CONFIRMED — DESIGN ONLY (`90d`, `25 MiB`, `500 MiB` = `400 MiB` op + `100 MiB` audit)
+  - DEC-5B-05 (DACL access & recovery policy): APPROVED — USER CONFIRMED — DESIGN ONLY (`Option C`: Current user + `SYSTEM` + `Administrators`)
+  - DEC-5B-06 (100 MiB audit-reserve exhaustion policy): APPROVED — USER CONFIRMED — DESIGN ONLY (eng details require future specification/validation)
 - Remaining Open User Decisions Required for Target Package(s):
   - DEC-5B-01 (SQLite trust-anchor tier): _______________________________________
   - DEC-5B-02 (Cloud spending policy/thresholds): _______________________________
   - DEC-5B-04 (EventRouter depth/TTL): __________________________________________
-  - DEC-5B-06 (100 MiB audit-reserve exhaustion policy): ________________________
 - Deferred Decisions & Impact (UD-MP4B-001/002/003/005): ________________________
 - Verification Requirements (SEC-TEST-*): _______________________________________
 - Rollback & Recovery Plan: _____________________________________________________
