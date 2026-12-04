@@ -69,7 +69,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-01` — Core Secret Lifecycle, Protected Windows DACLs & Unified Logging Foundation
 - **Scope & Controls:** `SEC-SC-03`, `SEC-SC-04`, `SEC-SC-15`, `SEC-SC-22-PROPOSED`, `SEC-SC-25-PROPOSED` (`SPR-F04`, `SPR-F07`).
 - **Sequencing Rationale:** Every downstream package requires CSPRNG bearer-key generation (`BCryptGenRandom`), protected non-inherited Windows DACLs (`%LOCALAPPDATA%\KAATYA\run\` and `logs\`), unified Rust + sidecar `stdout`/`stderr` redaction, CRLF/ANSI sanitization, and startup orphan key-file sweeps.
-- **Prerequisites:** Gate 0 (Category 1 Global Authorization); `DEC-5B-03` (log retention/quota) and `DEC-5B-05` (DACL access & recovery choice); `llama-server.exe` `b12864` `--api-key-file` read-timing check (`DEP-5B-02`). *(Does NOT require `UD-MP4B-003` final Coordinator model or `UD-MP4B-002` numeric memory reserve.)*
+- **Prerequisites:** Gate 0 (Category 1 Global Authorization); `DEC-5B-03` (log retention/quota) and `DEC-5B-05` (DACL access & recovery choice); `llama-server.exe` `b12864` `--api-key-file` read-timing check (`DEP-5B-02`); Windows 10 Build 19045 security/DACL APIs (`DEP-5B-03`). *(Does NOT require `UD-MP4B-003` final Coordinator model or `UD-MP4B-002` numeric memory reserve.)*
 - **Expected Subsystems Affected (Future):** Rust Core `security/csprng`, `security/dacl`, `security/keyfile`, `logging/redactor`.
 - **Risks & Interactions:** DACL policy (`DEC-5B-05`: pure owner vs. optional documented `SYSTEM`/`Administrators` ACEs) must be decided before final ACL rules are locked; `SYSTEM`/`Administrators` carry host-level privileges and are not assumed harmless or automatically required. Best-effort unlink/delete + orphan cleanup only (no physical SSD/NTFS erasure claim).
 - **Acceptance Criteria & Tests:** `SEC-TEST-D01`–`D05`, `SEC-TEST-G01`–`G03` (`PLANNED ONLY / NOT EXECUTED`).
@@ -79,7 +79,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-02` — Handle-Based Filesystem & Reparse-Point Security Layer
 - **Scope & Controls:** `SEC-SC-11`, `SEC-SC-23-PROPOSED` (`SPR-F05`).
 - **Sequencing Rationale:** Both sidecar model loading (`WP-5B-03`) and model tool execution (`WP-5B-04`) depend on handle-based path validation (`FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`), `\\?\`/UNC/ADS rejection, and `Models\` read-only ACL enforcement.
-- **Prerequisites:** Gate 0 (Global) + `WP-5B-01` audit logging sink. *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01` audit logging sink + Windows 10 Build 19045 `FILE_FLAG_OPEN_REPARSE_POINT` / handle APIs (`DEP-5B-03`). *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
 - **Expected Subsystems Affected (Future):** Rust Core `fs/path_guard`, `fs/handle_io`.
 - **Risks & Interactions:** Residual TOCTOU window remains on `llama-server.exe -m <path>` string handoff (mitigated by read-only `Models\` ACLs).
 - **Acceptance Criteria & Tests:** `SEC-TEST-E01`–`E04` (`PLANNED ONLY / NOT EXECUTED`).
@@ -89,7 +89,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-03` — Process Containment, Loopback Network, `Host`/Origin & One-Shot CLI Boundary
 - **Scope & Controls:** `SEC-SC-05`, `SEC-SC-06`, `SEC-SC-07`, `SEC-SC-08`, `SEC-SC-12`, `SEC-SC-13`, `SEC-SC-21-PROPOSED` (`SPR-F03`, partial `SPR-F01`).
 - **Sequencing Rationale:** Establishes Win32 JobObject (`KILL_ON_JOB_CLOSE`), arg-array `Command::new` spawning (never `cmd /c`), `127.0.0.1` loopback bind, `GetExtendedTcpTable` socket-to-PID verification, Layer 1 `Host`-header allowlisting (via sidecar or Rust loopback reverse proxy), restrictive CORS (`--no-cors-credentials`, zero `*`), and non-networked `whisper-cli.exe` stdio/file execution.
-- **Prerequisites:** Gate 0 (Global) + `WP-5B-01`, `WP-5B-02`; `llama-server.exe` (`b12864`) socket-inheritance & `Host` validation check (`DEP-5B-02`, `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`). *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01`, `WP-5B-02`; `llama-server.exe` (`b12864`) socket-inheritance & `Host` validation check (`DEP-5B-02`, `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`); Windows 10 Build 19045 Win32 JobObject & `GetExtendedTcpTable` APIs (`DEP-5B-03`). *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
 - **Expected Subsystems Affected (Future):** Rust Core `supervisor/job_object`, `supervisor/spawn`, `network/loopback_guard` (and optional loopback proxy).
 - **Risks & Interactions:** Layer 1 raw `Host` checks do not alone prove browser DNS-rebinding immunity (Layers 2/3 verified with `WP-5B-06`).
 - **Acceptance Criteria & Tests:** `SEC-TEST-C01`–`C05` (`PLANNED ONLY / NOT EXECUTED`).
