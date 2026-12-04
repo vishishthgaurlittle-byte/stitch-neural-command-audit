@@ -3,32 +3,37 @@
 **Repository:** `vishishthgaurlittle-byte/stitch-neural-command-audit`  
 **Branch:** `main`  
 **Baseline Commit:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e`  
-**Gate 0 Status:** `NOT PASSED`  
-**Gate 2 Status:** `NOT PASSED`
+**Gate 0 Status:** **`NOT PASSED`**  
+**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
+**Gate 2 Status:** **`NOT PASSED`**  
+**MP-5B Planning Documentation:** **`CLOSED — USER ACCEPTED`**
 
 ---
 
-## 1. Gate 1 Closeout Verification (`CLOSED — ACCEPTED WITH OBSERVATION`)
+## 1. Documentation & Gate 1 Evidence Consistency Verification
 
+- [x] Authoritative user decisions accurately preserved without reopening: `DEC-5B-03` (`90-day` retention, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve), `DEC-5B-05` (`Option C` DACL), `DEC-5B-06` (all **six** points), and `UD-MP4B-001`–`005` (Alt B, test-first memory reserve, test-all-3 Coordinator candidates, review-security-plan-first, hybrid online-first image gen).
 - [x] Gate 1 authorization baseline (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`) respected; no implementation code written (`APP_SRC_TAURI_EXISTS=False`).
-- [x] Latest Gate 1 commit (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`) verified on `main` (GitHub publication verified; runtime execution reported by Antigravity).
-- [x] `DEP-5B-02` (`llama-server` build 12864): `--api-key-file` startup read timing (`READ_ONCE_AT_STARTUP`) probed and passed; `Host`-header, socket inheritance, and `/shutdown` explicitly recorded as `UNVERIFIED`.
-- [x] `DEP-5B-03` (Windows 10 build 19045): `dacl_option_c` (programmatic exact ACE tuple check `exact_match=true`; `icacls` command execution `rc=0`), `atomic_rename` (`MoveFileExW`), and `flush_file_buffers` (API-level only, no physical durability claim) probed and passed; `Win32 JobObject`, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, and AV filter interference explicitly recorded as `UNVERIFIED`.
-- [x] `DEP-5B-01`, `DEP-5B-04`, `DEP-5B-05` recorded as `UNVERIFIED` (`DEP-5B-01` also `BLOCKED` by absent `App\src-tauri`); `DEP-5B-06` (local FLUX.2) recorded as `OUT OF SCOPE` for MP-5B.
+- [x] Gate 1 closeout status recorded as **`CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`; GitHub publication verified; runtime execution reported by Antigravity).
+- [x] `DEP-5B-02` (`llama-server` build 12864): `--api-key-file` `READ_ONCE_AT_STARTUP` passed in tested router-mode scope; `Host`-header, socket inheritance, and `/shutdown` explicitly `UNVERIFIED`.
+- [x] `DEP-5B-03` (Windows 10 build 19045): `dacl_option_c` (programmatic exact ACE tuple check `exact_match=true`; `icacls` command execution `rc=0` only), `MoveFileExW` rename/share-delete, and `FlushFileBuffers` (API-level only; no physical durability/power-loss claim) passed; `Win32 JobObject`, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, AV interference, and power-loss behavior explicitly `UNVERIFIED`.
+- [x] `DEP-5B-01`, `DEP-5B-04`, `DEP-5B-05` (`UNVERIFIED`; `DEP-5B-01` `BLOCKED` by absent `App\src-tauri`) and `DEP-5B-06` (`OUT OF SCOPE`) preserve exact Gate 0 mappings; `WP-5B-01`–`07` preserve exact Gate 0 / MP-5B mappings.
 - [x] `OBS-G1-01 — ACE parser header/size validation` logged as a bounded hardening observation (not a test failure).
-- [x] All six approved points of `DEC-5B-06` (warn before full; never silently delete; temporarily block mandatory-audit actions; continue safe ordinary functionality; alert on failure/exhaustion; **safely resume affected functionality after capacity is restored**) preserved alongside `DEC-5B-03` (`90-day` retention, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit) and `DEC-5B-05` (`Option C` DACL).
+- [x] Proposed engineering values (`75%`, `90%`, `95 MiB`, `64–128` entries) explicitly labeled `PROPOSED` (not approved policy).
+- [x] Gate 0 and Gate 2 status labels consistent across all documents (`NOT PASSED`); no implementation authorization implied (`WP-5B-01`–`07` remain `NOT AUTHORIZED`).
 - [x] Antigravity reported disposable probe root removed (`PROBE_DIR_EXISTS=False`) and zero AI processes running (`RUNNING_AI_PROCS=0`).
 
 ---
 
 ## 2. Gate 2 User Decisions Required (`PROPOSED` — Unchecked Until Explicitly Decided)
 
-- [ ] `G2-DEC-01`: Decide pre-exhaustion warning thresholds (proposed `75%` / `90%` of the `100 MiB` security audit reserve).
+- [ ] `G2-DEC-01`: Decide warning and critical-warning thresholds for the `100 MiB` security audit reserve (`75%` / `90%` proposed).
 - [ ] `G2-DEC-02`: Decide Class M (mandatory security-sensitive) vs. Class O (ordinary functionality) action classification, including whether pure local chat (no tool calls) is Class O or Class M.
-- [ ] `G2-DEC-03`: Decide logger failure alerting behavior (`AuditFallbackAlert` on `SCR-11` + Top Bar) and non-fallback rule (no `%TEMP%` fallback).
-- [ ] `G2-DEC-04`: Decide recovery procedure and hysteresis threshold (proposed `95 MiB` before lifting temporary Class M blocks).
-- [ ] `G2-DEC-05`: Decide emergency in-memory ring buffer capacity (proposed `64–128` redacted entries) and single-writer handle serialization.
-- [ ] `G2-DEC-06` & `G2-DEC-07`: Decide unresolved retention-expiry (`> 90-day`) mechanics for security audit records (already-approved `90-day` retention under `DEC-5B-03` is **not** re-asked): choose between explicit per-purge approval vs. one-time policy approval for `> 90-day` auto-purge, and confirm `400 MiB` ordinary log rotation/purge.
+- [ ] `G2-DEC-03`: Decide logger failure alert behavior (`AuditFallbackAlert` on `SCR-11` + Top Bar) and non-fallback rule (no `%TEMP%` fallback).
+- [ ] `G2-DEC-04`: Decide recovery procedure and hysteresis threshold (`95 MiB` proposed before lifting temporary Class M blocks).
+- [ ] `G2-DEC-05`: Decide emergency in-memory ring buffer capacity (`64–128` redacted entries proposed), exhaustion behavior, concurrent write serialization, and crash-recovery metadata handling.
+- [ ] `G2-DEC-06`: Decide how the already-approved `90-day` retention period (`DEC-5B-03` — **not** re-asked) interacts with the `100 MiB` security audit reserve and confirm `400 MiB` ordinary operational log rotation/expiry rules.
+- [ ] `G2-DEC-07`: Decide purge authorization for `> 90-day` security audit records: explicit user approval per purge operation vs. one-time policy approval for `> 90-day` auto-purge vs. archive-before-purge.
 
 ---
 
