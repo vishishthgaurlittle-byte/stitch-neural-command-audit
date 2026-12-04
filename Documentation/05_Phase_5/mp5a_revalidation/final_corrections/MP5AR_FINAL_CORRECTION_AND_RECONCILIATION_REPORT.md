@@ -4,7 +4,7 @@
 - **Project:** AI Command Centre (KAATYA)
 - **Workspace:** `A:\MASTER AI`
 - **Date:** `2026-12-04`
-- **Status:** `DOCUMENTATION CORRECTION COMPLETE — NO MODEL, RESERVE, OR LIFECYCLE IMPLEMENTATION APPROVED`
+- **Status:** `MP-5A-R DOCUMENTATION RECONCILED — FIVE USER DESIGN DECISIONS RECORDED; VALIDATION AND EVIDENCE GAPS REMAIN; MODEL SELECTION AND MEMORY RESERVE UNRESOLVED; IMPLEMENTATION AND MP-5B NOT AUTHORIZED.`
 - **Authoritative Source Evidence:** `MP5AR_COMPLETE_EVIDENCE_EXTRACTION.txt` and `MP5AR_MISSING_COMPANION_DOCUMENTS_EXTRACTION.txt` (all original MP-5A and MP-5A-R files remain immutable).
 
 ---
@@ -51,17 +51,28 @@
 - `median_tps` was computed from completed prompts only (excluding timed-out prompts) and varied sharply between rounds (`Qwen3`: `1.58` -> `9.65 tok/s`; `SmolLM2`: `8.37` -> `3.65 tok/s`; `qwen2.5`: `9.46` -> `11.72 tok/s`).
 - The scoring rubric mixes structural checks, keyword matching, and limited semantic checks. Scores and `median_tps` are **not** a definitive model ranking.
 
-### Correction F — Alternative B Lifecycle
-- **Status:** **`ALTERNATIVE B — NOT VALIDATED`**
+### Correction F — Alternative B Lifecycle (`UD-MP4B-001`)
+- **Governance Status:** `USER DECISION RECORDED — ALTERNATIVE B SELECTED AS DESIGN DIRECTION; LIFECYCLE NOT VALIDATED; IMPLEMENTATION NOT AUTHORIZED.`
+- **Technical Status:** **`ALTERNATIVE B — NOT VALIDATED`**
 - Isolated `llama-server.exe` launch/inference/forced-terminate runs do **not** validate safe Coordinator unloading/restarting, graceful worker shutdown, conversation-state preservation, SQLite checkpointing/restoration, `EventRouter` buffering/idempotency, cancellation/restart recovery, Job Object process-tree containment, or Resource Manager admission/recovery. Forced `proc.terminate()` is **not** a lifecycle test.
 
-### Correction G — Security Controls
-- **Status:** **`SEC-SC-01 through SEC-SC-15: NOT IMPLEMENTED / NOT TESTED`**
-- `mp5ar_execution.log` (`L4`, `L22`, etc.) explicitly records: `security: no API key is set and CORS allows all origins`. Binding the benchmark server to `127.0.0.1` does **not** constitute production security. Sensitive actions require independent Rust Core authorization separate from model output.
+### Correction G — Security Controls (`UD-MP4B-004`)
+- **Governance Status:** `USER DECISION RECORDED — SECURITY PLAN REVIEW FIRST; IMPLEMENTATION NOT YET AUTHORIZED.`
+- **Technical Status:** **`SEC-SC-01 through SEC-SC-15: NOT IMPLEMENTED / NOT TESTED`**
+- `mp5ar_execution.log` (`L4`, `L22`, etc.) explicitly records: `security: no API key is set and CORS allows all origins`. Binding the benchmark server to `127.0.0.1` does **not** constitute production security. Sensitive actions require independent Rust Core authorization separate from model output. No security implementation is authorized by this documentation correction.
 
 ---
 
-## 2. Candidate Summary — No Winner Selected (`TESTED — USER SELECTION PENDING`)
+## 2. Recorded User Decisions (`UD-MP4B-001`–`UD-MP4B-005`) & Candidate Summary
+
+### 2.1 Recorded User Design Decisions (Already Decided — Not Pending)
+- **`UD-MP4B-001` (Coordinator Residency):** `USER DECISION RECORDED — ALTERNATIVE B SELECTED AS DESIGN DIRECTION; LIFECYCLE NOT VALIDATED; IMPLEMENTATION NOT AUTHORIZED.`
+- **`UD-MP4B-002` (Memory Policy):** `USER DECISION RECORDED — SYSTEM-WIDE TESTING FIRST; NUMERIC MEMORY RESERVE NOT APPROVED.`
+- **`UD-MP4B-003` (Coordinator Model):** `USER DECISION RECORDED — ALL THREE CANDIDATES TESTED; FINAL MODEL SELECTION PENDING USER CHOICE.`
+- **`UD-MP4B-004` (Security):** `USER DECISION RECORDED — SECURITY PLAN REVIEW FIRST; IMPLEMENTATION NOT YET AUTHORIZED.`
+- **`UD-MP4B-005` (Image Generation):** `USER DECISION RECORDED — HYBRID ONLINE-FIRST + LOCAL-LATER DIRECTION; IMPLEMENTATION / FEASIBILITY WORK REMAINS SEPARATE.`
+
+### 2.2 Candidate Summary — No Winner Selected (`TESTED — USER SELECTION PENDING`)
 
 | Candidate | Status | Observed Strengths (Scoped to Tested Prompts) | Observed Weaknesses / Risks |
 |---|---|---|---|
