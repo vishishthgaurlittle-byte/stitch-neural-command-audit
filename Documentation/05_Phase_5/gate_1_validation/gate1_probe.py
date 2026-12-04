@@ -1,11 +1,12 @@
-"""Gate 1 Validation Probe (DEP-5B-02 and DEP-5B-03) — Hardened Edition.
+"""Gate 1 Validation Probe (DEP-5B-02 and DEP-5B-03) — Exact ACE & Cleanup Hardened.
 
 Strictly scoped to:
 - Read-only invocation of A:\\MASTER AI\\Runtime_And_Tools\\llama.cpp\\llama-server.exe
 - Disposable test data strictly inside %LOCALAPPDATA%\\KAATYA_GATE1_PROBE\\
 - Aborts safely if %LOCALAPPDATA%\\KAATYA_GATE1_PROBE\\ already exists
+- Creates root & subdirectories inside cleanup-protected try/finally
+- Verifies exact ACE tuples (SID, type, mask, flags, multiplicity) via GetAclInformation / GetAce / IsValidSid
 - Redirects server stdout/stderr to disposable files (no undrained pipes)
-- Programmatic Win32 ACL/ACE verification (GetAclInformation / GetAce) + icacls rc checks
 - Explicit handle-validity and WriteFile byte-count assertions.
 """
 
@@ -45,13 +46,15 @@ SUB_CONTAINERS_AND_OBJECTS_INHERIT = 0x3
 TRUSTEE_IS_SID = 0
 TRUSTEE_IS_UNKNOWN = 0
 GENERIC_ALL = 0x10000000
+FILE_ALL_ACCESS = 0x001F01FF
 
 ACL_SIZE_INFORMATION_CLASS = 2
 ACCESS_ALLOWED_ACE_TYPE = 0
-ACCESS_DENIED_ACE_TYPE = 1
 OBJECT_INHERIT_ACE = 0x01
 CONTAINER_INHERIT_ACE = 0x02
+INHERIT_ONLY_ACE = 0x08
 INHERITED_ACE = 0x10
+DIR_INHERIT_ONLY_FLAGS = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE | INHERIT_ONLY_ACE  # 0x0b
 
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
@@ -62,14 +65,6 @@ OPEN_EXISTING = 3
 FILE_ATTRIBUTE_NORMAL = 0x80
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 MOVEFILE_REPLACE_EXISTING = 0x1
-
-PROHIBITED_BROAD_SIDS = {
-    "S-1-1-0": "Everyone",
-    "S-1-5-32-545": "BUILTIN\\Users",
-    "S-1-5-11": "Authenticated Users",
-    "S-1-15-2-1": "ALL APPLICATION PACKAGES",
-    "S-1-5-32-546": "BUILTIN\\Guests",
-}
 
 
 class MEMORYSTATUSEX(ctypes.Structure):
@@ -177,6 +172,8 @@ kernel32.LocalFree.argtypes = [ctypes.c_void_p]
 
 advapi32.ConvertStringSidToSidW.restype = wintypes.BOOL
 advapi32.ConvertStringSidToSidW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)]
+advapi32.IsValidSid.restype = wintypes.BOOL
+advapi32.IsValidSid.argtypes = [ctypes.c_void_p]
 advapi32.SetEntriesInAclW.restype = wintypes.DWORD
 advapi32.SetEntriesInAclW.argtypes = [
     wintypes.ULONG,
@@ -294,25 +291,36 @@ def inspect_dacl_aces(path: str) -> dict:
         ctypes.byref(out_sd),
     )
     if rc_get != 0 or not out_sd.value:
-        return {"rc_get": rc_get, "error": "GetNamedSecurityInfoW_failed"}
+        return {"rc_get": rc_get, "dacl_present": False, "error": "GetNamedSecurityInfoW_failed"}
 
     try:
         sd_struct = ctypes.cast(out_sd, ctypes.POINTER(SECURITY_DESCRIPTOR)).contents
         sd_control = int(sd_struct.Control)
         dacl_protected = bool(sd_control & SE_DACL_PROTECTED)
+        dacl_present = bool(out_dacl.value)
 
+        owner_valid = bool(out_owner.value and advapi32.IsValidSid(out_owner))
         owner_sid = None
-        if out_owner.value:
+        if owner_valid:
             lp_sid = wintypes.LPWSTR()
             if advapi32.ConvertSidToStringSidW(out_owner, ctypes.byref(lp_sid)):
                 owner_sid = lp_sid.value
                 kernel32.LocalFree(lp_sid)
 
-        aces = []
+        if not dacl_present:
+            return {
+                "rc_get": rc_get,
+                "dacl_present": False,
+                "owner_valid_sid": owner_valid,
+                "owner_sid": owner_sid,
+                "sd_control_hex": hex(sd_control),
+                "se_dacl_protected": dacl_protected,
+                "acl_info_ok": False,
+            }
+
         acl_info = ACL_SIZE_INFORMATION()
         ok_acl = bool(
-            out_dacl.value
-            and advapi32.GetAclInformation(
+            advapi32.GetAclInformation(
                 out_dacl,
                 ctypes.byref(acl_info),
                 ctypes.sizeof(ACL_SIZE_INFORMATION),
@@ -322,12 +330,15 @@ def inspect_dacl_aces(path: str) -> dict:
         if not ok_acl:
             return {
                 "rc_get": rc_get,
+                "dacl_present": True,
+                "owner_valid_sid": owner_valid,
                 "owner_sid": owner_sid,
                 "sd_control_hex": hex(sd_control),
                 "se_dacl_protected": dacl_protected,
                 "acl_info_ok": False,
             }
 
+        aces = []
         for idx in range(acl_info.AceCount):
             p_ace = ctypes.c_void_p()
             if not advapi32.GetAce(out_dacl, idx, ctypes.byref(p_ace)):
@@ -335,24 +346,32 @@ def inspect_dacl_aces(path: str) -> dict:
                 continue
             ace = ctypes.cast(p_ace, ctypes.POINTER(ACCESS_ALLOWED_ACE)).contents
             sid_ptr = ctypes.c_void_p(p_ace.value + ACCESS_ALLOWED_ACE.SidStart.offset)
-            lp_ace_sid = wintypes.LPWSTR()
+            sid_valid = bool(advapi32.IsValidSid(sid_ptr))
             ace_sid = None
-            if advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(lp_ace_sid)):
-                ace_sid = lp_ace_sid.value
-                kernel32.LocalFree(lp_ace_sid)
+            if sid_valid:
+                lp_ace_sid = wintypes.LPWSTR()
+                if advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(lp_ace_sid)):
+                    ace_sid = lp_ace_sid.value
+                    kernel32.LocalFree(lp_ace_sid)
             aces.append(
                 {
                     "index": idx,
+                    "get_ace_ok": True,
                     "ace_type": int(ace.Header.AceType),
+                    "ace_flags": int(ace.Header.AceFlags),
                     "ace_flags_hex": hex(int(ace.Header.AceFlags)),
                     "inherited": bool(ace.Header.AceFlags & INHERITED_ACE),
+                    "mask": int(ace.Mask),
                     "mask_hex": hex(int(ace.Mask)),
+                    "sid_valid": sid_valid,
                     "sid": ace_sid,
                 }
             )
 
         return {
             "rc_get": rc_get,
+            "dacl_present": True,
+            "owner_valid_sid": owner_valid,
             "owner_sid": owner_sid,
             "sd_control_hex": hex(sd_control),
             "se_dacl_protected": dacl_protected,
@@ -362,6 +381,23 @@ def inspect_dacl_aces(path: str) -> dict:
         }
     finally:
         kernel32.LocalFree(out_sd)
+
+
+def verify_exact_ace_multiset(aces: list[dict], expected_tuples: list[tuple[str, int, int, int]]) -> dict:
+    """Verify exact 1-to-1 multiset match of (sid, ace_type, mask, ace_flags) with zero extras/duplicates."""
+    malformed = [a for a in aces if not a.get("get_ace_ok") or not a.get("sid_valid") or a.get("sid") is None]
+    if malformed:
+        return {"exact_match": False, "reason": "malformed_or_invalid_sid_ace", "malformed_count": len(malformed)}
+
+    observed = [(a["sid"], a["ace_type"], a["mask"], a["ace_flags"]) for a in aces]
+    exact = sorted(observed) == sorted(expected_tuples)
+    return {
+        "exact_match": exact,
+        "observed_count": len(observed),
+        "expected_count": len(expected_tuples),
+        "unexpected_or_extra": sorted(set(observed) - set(expected_tuples)),
+        "missing": sorted(set(expected_tuples) - set(observed)),
+    }
 
 
 def run_dep_5b_02() -> dict:
@@ -427,19 +463,16 @@ def run_dep_5b_02() -> dict:
             result["conclusion"] = "INCONCLUSIVE"
             return result
 
-        # Phase 1: initial KEY_A active
         p1_no_key = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=None)
         p1_key_a = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=key_a)
         p1_key_b = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=key_b)
 
-        # Phase 2: overwrite key_file with KEY_B while server is running
         with open(key_file, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(key_b + "\n")
         time.sleep(0.5)
         p2_key_a = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=key_a)
         p2_key_b = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=key_b)
 
-        # Phase 3: unlink/delete key_file while server is running
         os.remove(key_file)
         time.sleep(0.5)
         p3_key_a = http_get(f"http://127.0.0.1:{port}/v1/models", bearer=key_a)
@@ -506,12 +539,11 @@ def run_dep_5b_03() -> dict:
         "tests": {},
     }
 
-    # 1. Option C DACL via SetNamedSecurityInfoW + programmatic ACE inspection + icacls
+    # 1. Option C DACL via SetNamedSecurityInfoW + exact ACE tuple verification + icacls
     user_sid_str = get_current_user_sid_str()
-    expected_sids = {user_sid_str, "S-1-5-18", "S-1-5-32-544"}  # User, SYSTEM, BUILTIN\Administrators
-    sid_list = [user_sid_str, "S-1-5-18", "S-1-5-32-544"]
+    option_c_sids = [user_sid_str, "S-1-5-18", "S-1-5-32-544"]  # Current user, SYSTEM, BUILTIN\Administrators
     sids = []
-    for s in sid_list:
+    for s in option_c_sids:
         psid = ctypes.c_void_p()
         if not advapi32.ConvertStringSidToSidW(s, ctypes.byref(psid)):
             raise OSError(ctypes.get_last_error(), f"ConvertStringSidToSidW failed for {s}")
@@ -555,7 +587,28 @@ def run_dep_5b_03() -> dict:
     icacls_dir = subprocess.run(["icacls", RUN_DIR], capture_output=True, text=True)
     icacls_child = subprocess.run(["icacls", child_key], capture_output=True, text=True)
 
-    # Negative DACL test: non-existent path
+    # Expected exact directory ACE layout (6 ACEs):
+    # For each Option C SID, Windows expands GENERIC_ALL + SUB_CONTAINERS_AND_OBJECTS_INHERIT into:
+    #   (1) Direct directory ACE: (sid, ACCESS_ALLOWED_ACE_TYPE=0, FILE_ALL_ACCESS=0x1f01ff, flags=0x00)
+    #   (2) Inherit-only ACE:     (sid, ACCESS_ALLOWED_ACE_TYPE=0, GENERIC_ALL=0x10000000, flags=0x0b)
+    expected_dir_tuples = []
+    expected_child_tuples = []
+    for sid in option_c_sids:
+        expected_dir_tuples.append((sid, ACCESS_ALLOWED_ACE_TYPE, FILE_ALL_ACCESS, 0x00))
+        expected_dir_tuples.append((sid, ACCESS_ALLOWED_ACE_TYPE, GENERIC_ALL, DIR_INHERIT_ONLY_FLAGS))
+        expected_child_tuples.append((sid, ACCESS_ALLOWED_ACE_TYPE, FILE_ALL_ACCESS, INHERITED_ACE))
+
+    dir_ace_check = (
+        verify_exact_ace_multiset(dir_acl.get("aces", []), expected_dir_tuples)
+        if dir_acl.get("acl_info_ok")
+        else {"exact_match": False, "reason": "acl_info_unavailable"}
+    )
+    child_ace_check = (
+        verify_exact_ace_multiset(child_acl.get("aces", []), expected_child_tuples)
+        if child_acl.get("acl_info_ok")
+        else {"exact_match": False, "reason": "acl_info_unavailable"}
+    )
+
     out_dacl_neg = ctypes.c_void_p()
     out_sd_neg = ctypes.c_void_p()
     rc_missing = advapi32.GetNamedSecurityInfoW(
@@ -569,33 +622,26 @@ def run_dep_5b_03() -> dict:
         ctypes.byref(out_sd_neg),
     )
 
-    dir_aces = dir_acl.get("aces", [])
-    child_aces = child_acl.get("aces", [])
-    dir_sids = {a.get("sid") for a in dir_aces}
-    child_sids = {a.get("sid") for a in child_aces}
-
     dir_ok = (
         dir_acl.get("rc_get") == 0
-        and dir_acl.get("acl_info_ok") is True
+        and dir_acl.get("dacl_present") is True
         and dir_acl.get("se_dacl_protected") is True
+        and dir_acl.get("owner_valid_sid") is True
         and dir_acl.get("owner_sid") == user_sid_str
-        and dir_sids == expected_sids
-        and not any(a.get("ace_type") != ACCESS_ALLOWED_ACE_TYPE or a.get("inherited") for a in dir_aces)
-        and not (dir_sids & set(PROHIBITED_BROAD_SIDS.keys()))
+        and dir_ace_check.get("exact_match") is True
     )
     child_ok = (
         child_acl.get("rc_get") == 0
-        and child_acl.get("acl_info_ok") is True
+        and child_acl.get("dacl_present") is True
+        and child_acl.get("owner_valid_sid") is True
         and child_acl.get("owner_sid") == user_sid_str
-        and child_sids == expected_sids
-        and all(a.get("ace_type") == ACCESS_ALLOWED_ACE_TYPE and a.get("inherited") for a in child_aces)
-        and not (child_sids & set(PROHIBITED_BROAD_SIDS.keys()))
+        and child_ace_check.get("exact_match") is True
     )
     icacls_ok = (icacls_dir.returncode == 0) and (icacls_child.returncode == 0)
 
     if rc_acl == 0 and rc_set == 0 and dir_ok and child_ok and icacls_ok and rc_missing == 2:
         dacl_status = "PASS"
-    elif dir_acl.get("acl_info_ok") is not True or child_acl.get("acl_info_ok") is not True or not icacls_ok:
+    elif not dir_acl.get("acl_info_ok") or not child_acl.get("acl_info_ok") or not icacls_ok:
         dacl_status = "INCONCLUSIVE"
     else:
         dacl_status = "FAIL"
@@ -605,9 +651,11 @@ def run_dep_5b_03() -> dict:
         "SetEntriesInAclW_rc": rc_acl,
         "SetNamedSecurityInfoW_rc": rc_set,
         "expected_owner_sid": user_sid_str,
-        "expected_option_c_sids": sorted(expected_sids),
+        "expected_option_c_sids": option_c_sids,
         "dir_acl": dir_acl,
+        "dir_exact_ace_check": dir_ace_check,
         "child_acl": child_acl,
+        "child_exact_ace_check": child_ace_check,
         "dir_assertions_ok": dir_ok,
         "child_assertions_ok": child_ok,
         "icacls_dir_rc": icacls_dir.returncode,
@@ -776,25 +824,32 @@ def main() -> int:
         )
         return 2
 
-    os.mkdir(PROBE_ROOT)
-    created_by_this_run = True
-    os.mkdir(RUN_DIR)
-    os.mkdir(LOGS_DIR)
-    os.mkdir(EMPTY_MODELS_DIR)
-
+    created_by_this_run = False
+    probe_exception = None
     report = {
         "python_version": sys.version,
         "os_version": f"{sys.getwindowsversion().major}.{sys.getwindowsversion().minor}.{sys.getwindowsversion().build}",
         "probe_root": PROBE_ROOT,
-        "created_by_this_run": created_by_this_run,
+        "created_by_this_run": False,
         "started_at": now_iso(),
         "dep_5b_02": None,
         "dep_5b_03": None,
+        "probe_exception": None,
         "cleanup": {},
     }
     try:
+        os.mkdir(PROBE_ROOT)
+        created_by_this_run = True
+        report["created_by_this_run"] = True
+        os.mkdir(RUN_DIR)
+        os.mkdir(LOGS_DIR)
+        os.mkdir(EMPTY_MODELS_DIR)
+
         report["dep_5b_02"] = run_dep_5b_02()
         report["dep_5b_03"] = run_dep_5b_03()
+    except Exception as exc:  # noqa: BLE001
+        probe_exception = repr(exc)
+        report["probe_exception"] = probe_exception
     finally:
         cleanup_ok = False
         cleanup_err = None
@@ -814,7 +869,7 @@ def main() -> int:
         report["finished_at"] = now_iso()
 
     print(json.dumps(report, indent=2))
-    return 0
+    return 1 if probe_exception is not None else 0
 
 
 if __name__ == "__main__":
