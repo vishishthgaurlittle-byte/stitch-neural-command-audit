@@ -1,9 +1,12 @@
-"""Gate 1 Validation Probe (DEP-5B-02 and DEP-5B-03).
+"""Gate 1 Validation Probe (DEP-5B-02 and DEP-5B-03) — Hardened Edition.
 
 Strictly scoped to:
 - Read-only invocation of A:\\MASTER AI\\Runtime_And_Tools\\llama.cpp\\llama-server.exe
 - Disposable test data strictly inside %LOCALAPPDATA%\\KAATYA_GATE1_PROBE\\
-- Sequential, bounded execution with GlobalMemoryStatusEx telemetry and cleanup verification.
+- Aborts safely if %LOCALAPPDATA%\\KAATYA_GATE1_PROBE\\ already exists
+- Redirects server stdout/stderr to disposable files (no undrained pipes)
+- Programmatic Win32 ACL/ACE verification (GetAclInformation / GetAce) + icacls rc checks
+- Explicit handle-validity and WriteFile byte-count assertions.
 """
 
 from __future__ import annotations
@@ -38,11 +41,17 @@ PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 SE_DACL_PROTECTED = 0x1000
 
 SET_ACCESS = 2
-NO_INHERITANCE = 0
 SUB_CONTAINERS_AND_OBJECTS_INHERIT = 0x3
 TRUSTEE_IS_SID = 0
 TRUSTEE_IS_UNKNOWN = 0
 GENERIC_ALL = 0x10000000
+
+ACL_SIZE_INFORMATION_CLASS = 2
+ACCESS_ALLOWED_ACE_TYPE = 0
+ACCESS_DENIED_ACE_TYPE = 1
+OBJECT_INHERIT_ACE = 0x01
+CONTAINER_INHERIT_ACE = 0x02
+INHERITED_ACE = 0x10
 
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
@@ -53,6 +62,14 @@ OPEN_EXISTING = 3
 FILE_ATTRIBUTE_NORMAL = 0x80
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 MOVEFILE_REPLACE_EXISTING = 0x1
+
+PROHIBITED_BROAD_SIDS = {
+    "S-1-1-0": "Everyone",
+    "S-1-5-32-545": "BUILTIN\\Users",
+    "S-1-5-11": "Authenticated Users",
+    "S-1-15-2-1": "ALL APPLICATION PACKAGES",
+    "S-1-5-32-546": "BUILTIN\\Guests",
+}
 
 
 class MEMORYSTATUSEX(ctypes.Structure):
@@ -100,6 +117,30 @@ class SECURITY_DESCRIPTOR(ctypes.Structure):
     ]
 
 
+class ACL_SIZE_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("AceCount", wintypes.DWORD),
+        ("AclBytesInUse", wintypes.DWORD),
+        ("AclBytesFree", wintypes.DWORD),
+    ]
+
+
+class ACE_HEADER(ctypes.Structure):
+    _fields_ = [
+        ("AceType", ctypes.c_ubyte),
+        ("AceFlags", ctypes.c_ubyte),
+        ("AceSize", wintypes.WORD),
+    ]
+
+
+class ACCESS_ALLOWED_ACE(ctypes.Structure):
+    _fields_ = [
+        ("Header", ACE_HEADER),
+        ("Mask", wintypes.DWORD),
+        ("SidStart", wintypes.DWORD),
+    ]
+
+
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
 
@@ -112,6 +153,14 @@ kernel32.CreateFileW.argtypes = [
     wintypes.DWORD,
     wintypes.DWORD,
     wintypes.HANDLE,
+]
+kernel32.WriteFile.restype = wintypes.BOOL
+kernel32.WriteFile.argtypes = [
+    wintypes.HANDLE,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.DWORD),
+    ctypes.c_void_p,
 ]
 kernel32.FlushFileBuffers.restype = wintypes.BOOL
 kernel32.FlushFileBuffers.argtypes = [wintypes.HANDLE]
@@ -156,6 +205,15 @@ advapi32.GetNamedSecurityInfoW.argtypes = [
     ctypes.POINTER(ctypes.c_void_p),
     ctypes.POINTER(ctypes.c_void_p),
 ]
+advapi32.GetAclInformation.restype = wintypes.BOOL
+advapi32.GetAclInformation.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    ctypes.c_int,
+]
+advapi32.GetAce.restype = wintypes.BOOL
+advapi32.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
 advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
 advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
 
@@ -221,9 +279,95 @@ def verify_process_exited(pid: int) -> dict:
         kernel32.CloseHandle(h)
 
 
+def inspect_dacl_aces(path: str) -> dict:
+    out_owner = ctypes.c_void_p()
+    out_dacl = ctypes.c_void_p()
+    out_sd = ctypes.c_void_p()
+    rc_get = advapi32.GetNamedSecurityInfoW(
+        path,
+        SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+        ctypes.byref(out_owner),
+        None,
+        ctypes.byref(out_dacl),
+        None,
+        ctypes.byref(out_sd),
+    )
+    if rc_get != 0 or not out_sd.value:
+        return {"rc_get": rc_get, "error": "GetNamedSecurityInfoW_failed"}
+
+    try:
+        sd_struct = ctypes.cast(out_sd, ctypes.POINTER(SECURITY_DESCRIPTOR)).contents
+        sd_control = int(sd_struct.Control)
+        dacl_protected = bool(sd_control & SE_DACL_PROTECTED)
+
+        owner_sid = None
+        if out_owner.value:
+            lp_sid = wintypes.LPWSTR()
+            if advapi32.ConvertSidToStringSidW(out_owner, ctypes.byref(lp_sid)):
+                owner_sid = lp_sid.value
+                kernel32.LocalFree(lp_sid)
+
+        aces = []
+        acl_info = ACL_SIZE_INFORMATION()
+        ok_acl = bool(
+            out_dacl.value
+            and advapi32.GetAclInformation(
+                out_dacl,
+                ctypes.byref(acl_info),
+                ctypes.sizeof(ACL_SIZE_INFORMATION),
+                ACL_SIZE_INFORMATION_CLASS,
+            )
+        )
+        if not ok_acl:
+            return {
+                "rc_get": rc_get,
+                "owner_sid": owner_sid,
+                "sd_control_hex": hex(sd_control),
+                "se_dacl_protected": dacl_protected,
+                "acl_info_ok": False,
+            }
+
+        for idx in range(acl_info.AceCount):
+            p_ace = ctypes.c_void_p()
+            if not advapi32.GetAce(out_dacl, idx, ctypes.byref(p_ace)):
+                aces.append({"index": idx, "get_ace_ok": False})
+                continue
+            ace = ctypes.cast(p_ace, ctypes.POINTER(ACCESS_ALLOWED_ACE)).contents
+            sid_ptr = ctypes.c_void_p(p_ace.value + ACCESS_ALLOWED_ACE.SidStart.offset)
+            lp_ace_sid = wintypes.LPWSTR()
+            ace_sid = None
+            if advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(lp_ace_sid)):
+                ace_sid = lp_ace_sid.value
+                kernel32.LocalFree(lp_ace_sid)
+            aces.append(
+                {
+                    "index": idx,
+                    "ace_type": int(ace.Header.AceType),
+                    "ace_flags_hex": hex(int(ace.Header.AceFlags)),
+                    "inherited": bool(ace.Header.AceFlags & INHERITED_ACE),
+                    "mask_hex": hex(int(ace.Mask)),
+                    "sid": ace_sid,
+                }
+            )
+
+        return {
+            "rc_get": rc_get,
+            "owner_sid": owner_sid,
+            "sd_control_hex": hex(sd_control),
+            "se_dacl_protected": dacl_protected,
+            "acl_info_ok": True,
+            "ace_count": int(acl_info.AceCount),
+            "aces": aces,
+        }
+    finally:
+        kernel32.LocalFree(out_sd)
+
+
 def run_dep_5b_02() -> dict:
     result = {
         "dependency": "DEP-5B-02",
+        "scope_note": "Tested strictly against llama-server.exe 1.1.0-dev build 12864 in --models-dir router mode over 127.0.0.1.",
         "started_at": now_iso(),
         "mem_before": get_memory_snapshot(),
     }
@@ -234,6 +378,8 @@ def run_dep_5b_02() -> dict:
     key_a = secrets.token_hex(32)
     key_b = secrets.token_hex(32)
     key_file = os.path.join(RUN_DIR, f"probe_{secrets.token_hex(8)}.key")
+    stdout_log = os.path.join(LOGS_DIR, "server_stdout.log")
+    stderr_log = os.path.join(LOGS_DIR, "server_stderr.log")
     with open(key_file, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(key_a + "\n")
 
@@ -253,17 +399,11 @@ def run_dep_5b_02() -> dict:
     result["port"] = port
     result["key_file"] = key_file
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    f_out = open(stdout_log, "w", encoding="utf-8", errors="replace")
+    f_err = open(stderr_log, "w", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(cmd, stdout=f_out, stderr=f_err)
     result["pid"] = proc.pid
     try:
-        # Poll /health up to 15 seconds
         ready = False
         health_history = []
         deadline = time.monotonic() + 15.0
@@ -284,6 +424,7 @@ def run_dep_5b_02() -> dict:
 
         if not ready:
             result["status"] = "FAIL_SERVER_NOT_READY"
+            result["conclusion"] = "INCONCLUSIVE"
             return result
 
         # Phase 1: initial KEY_A active
@@ -309,16 +450,18 @@ def run_dep_5b_02() -> dict:
             "phase2_after_overwrite_to_key_b": {"key_a": p2_key_a, "key_b": p2_key_b},
             "phase3_after_delete": {"key_a": p3_key_a, "key_b": p3_key_b},
         }
-        if (
-            p1_no_key[0] in (401, 403)
-            and p1_key_a[0] == 200
-            and p2_key_a[0] == 200
-            and p2_key_b[0] in (401, 403)
-            and p3_key_a[0] == 200
-        ):
+
+        expected_p1 = (p1_no_key[0] in (401, 403)) and (p1_key_a[0] == 200) and (p1_key_b[0] in (401, 403))
+        all_codes = [p1_no_key[0], p1_key_a[0], p1_key_b[0], p2_key_a[0], p2_key_b[0], p3_key_a[0], p3_key_b[0]]
+        any_http_err = any(c <= 0 or c >= 500 for c in all_codes)
+
+        if any_http_err or not expected_p1:
+            result["conclusion"] = "INCONCLUSIVE"
+            result["status"] = "INCONCLUSIVE"
+        elif p2_key_a[0] == 200 and p2_key_b[0] in (401, 403) and p3_key_a[0] == 200 and p3_key_b[0] in (401, 403):
             result["conclusion"] = "READ_ONCE_AT_STARTUP"
             result["status"] = "PASS"
-        elif p2_key_b[0] == 200:
+        elif p2_key_b[0] == 200 and p2_key_a[0] in (401, 403):
             result["conclusion"] = "REREADS_DURING_OPERATION"
             result["status"] = "PASS"
         else:
@@ -332,10 +475,13 @@ def run_dep_5b_02() -> dict:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=5)
-        stdout_txt, stderr_txt = proc.communicate(timeout=2)
+        f_out.close()
+        f_err.close()
+        with open(stderr_log, "r", encoding="utf-8", errors="replace") as ferr_read:
+            stderr_txt = ferr_read.read()
         result["proc_returncode"] = proc.returncode
         result["exit_verification"] = verify_process_exited(proc.pid)
-        result["stderr_tail"] = (stderr_txt or "")[-800:]
+        result["stderr_tail"] = stderr_txt[-800:]
         result["mem_after"] = get_memory_snapshot()
         result["finished_at"] = now_iso()
     return result
@@ -360,11 +506,12 @@ def run_dep_5b_03() -> dict:
         "tests": {},
     }
 
-    # 1. Option C DACL via SetNamedSecurityInfoW + GetNamedSecurityInfoW
+    # 1. Option C DACL via SetNamedSecurityInfoW + programmatic ACE inspection + icacls
     user_sid_str = get_current_user_sid_str()
-    sid_strs = [user_sid_str, "S-1-5-18", "S-1-5-32-544"]  # User, SYSTEM, Administrators
+    expected_sids = {user_sid_str, "S-1-5-18", "S-1-5-32-544"}  # User, SYSTEM, BUILTIN\Administrators
+    sid_list = [user_sid_str, "S-1-5-18", "S-1-5-32-544"]
     sids = []
-    for s in sid_strs:
+    for s in sid_list:
         psid = ctypes.c_void_p()
         if not advapi32.ConvertStringSidToSidW(s, ctypes.byref(psid)):
             raise OSError(ctypes.get_last_error(), f"ConvertStringSidToSidW failed for {s}")
@@ -394,104 +541,110 @@ def run_dep_5b_03() -> dict:
             new_dacl,
             None,
         )
-
-    # Read back with GetNamedSecurityInfoW
-    out_owner = ctypes.c_void_p()
-    out_dacl = ctypes.c_void_p()
-    out_sd = ctypes.c_void_p()
-    rc_get = advapi32.GetNamedSecurityInfoW(
-        RUN_DIR,
-        SE_FILE_OBJECT,
-        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-        ctypes.byref(out_owner),
-        None,
-        ctypes.byref(out_dacl),
-        None,
-        ctypes.byref(out_sd),
-    )
-    owner_str = None
-    sd_control = None
-    dacl_protected = False
-    if rc_get == 0 and out_sd.value:
-        sd_struct = ctypes.cast(out_sd, ctypes.POINTER(SECURITY_DESCRIPTOR)).contents
-        sd_control = int(sd_struct.Control)
-        dacl_protected = bool(sd_control & SE_DACL_PROTECTED)
-        if out_owner.value:
-            lp_sid = wintypes.LPWSTR()
-            if advapi32.ConvertSidToStringSidW(out_owner, ctypes.byref(lp_sid)):
-                owner_str = lp_sid.value
-                kernel32.LocalFree(lp_sid)
-        kernel32.LocalFree(out_sd)
     if new_dacl.value:
         kernel32.LocalFree(new_dacl)
     for psid in sids:
         kernel32.LocalFree(psid)
 
-    icacls_dir = subprocess.run(["icacls", RUN_DIR], capture_output=True, text=True)
+    dir_acl = inspect_dacl_aces(RUN_DIR)
     child_key = os.path.join(RUN_DIR, "dacl_child_test.key")
     with open(child_key, "w", encoding="utf-8") as fh:
         fh.write("disposable\n")
+    child_acl = inspect_dacl_aces(child_key)
+
+    icacls_dir = subprocess.run(["icacls", RUN_DIR], capture_output=True, text=True)
     icacls_child = subprocess.run(["icacls", child_key], capture_output=True, text=True)
 
     # Negative DACL test: non-existent path
+    out_dacl_neg = ctypes.c_void_p()
+    out_sd_neg = ctypes.c_void_p()
     rc_missing = advapi32.GetNamedSecurityInfoW(
         os.path.join(RUN_DIR, "does_not_exist.key"),
         SE_FILE_OBJECT,
         DACL_SECURITY_INFORMATION,
         None,
         None,
-        ctypes.byref(out_dacl),
+        ctypes.byref(out_dacl_neg),
         None,
-        ctypes.byref(out_sd),
+        ctypes.byref(out_sd_neg),
     )
 
+    dir_aces = dir_acl.get("aces", [])
+    child_aces = child_acl.get("aces", [])
+    dir_sids = {a.get("sid") for a in dir_aces}
+    child_sids = {a.get("sid") for a in child_aces}
+
+    dir_ok = (
+        dir_acl.get("rc_get") == 0
+        and dir_acl.get("acl_info_ok") is True
+        and dir_acl.get("se_dacl_protected") is True
+        and dir_acl.get("owner_sid") == user_sid_str
+        and dir_sids == expected_sids
+        and not any(a.get("ace_type") != ACCESS_ALLOWED_ACE_TYPE or a.get("inherited") for a in dir_aces)
+        and not (dir_sids & set(PROHIBITED_BROAD_SIDS.keys()))
+    )
+    child_ok = (
+        child_acl.get("rc_get") == 0
+        and child_acl.get("acl_info_ok") is True
+        and child_acl.get("owner_sid") == user_sid_str
+        and child_sids == expected_sids
+        and all(a.get("ace_type") == ACCESS_ALLOWED_ACE_TYPE and a.get("inherited") for a in child_aces)
+        and not (child_sids & set(PROHIBITED_BROAD_SIDS.keys()))
+    )
+    icacls_ok = (icacls_dir.returncode == 0) and (icacls_child.returncode == 0)
+
+    if rc_acl == 0 and rc_set == 0 and dir_ok and child_ok and icacls_ok and rc_missing == 2:
+        dacl_status = "PASS"
+    elif dir_acl.get("acl_info_ok") is not True or child_acl.get("acl_info_ok") is not True or not icacls_ok:
+        dacl_status = "INCONCLUSIVE"
+    else:
+        dacl_status = "FAIL"
+
     result["tests"]["dacl_option_c"] = {
-        "status": "PASS" if (rc_acl == 0 and rc_set == 0 and rc_get == 0 and dacl_protected and owner_str == user_sid_str) else "FAIL",
+        "status": dacl_status,
         "SetEntriesInAclW_rc": rc_acl,
         "SetNamedSecurityInfoW_rc": rc_set,
-        "GetNamedSecurityInfoW_rc": rc_get,
         "expected_owner_sid": user_sid_str,
-        "observed_owner_sid": owner_str,
-        "sd_control_hex": hex(sd_control) if sd_control is not None else None,
-        "se_dacl_protected": dacl_protected,
-        "icacls_run_dir": icacls_dir.stdout.strip(),
-        "icacls_child_file": icacls_child.stdout.strip(),
+        "expected_option_c_sids": sorted(expected_sids),
+        "dir_acl": dir_acl,
+        "child_acl": child_acl,
+        "dir_assertions_ok": dir_ok,
+        "child_assertions_ok": child_ok,
+        "icacls_dir_rc": icacls_dir.returncode,
+        "icacls_dir_stdout": icacls_dir.stdout.strip(),
+        "icacls_child_rc": icacls_child.returncode,
+        "icacls_child_stdout": icacls_child.stdout.strip(),
         "missing_path_rc": rc_missing,
     }
 
-    # 2. Atomic rename (MoveFileExW) under closed vs open-handle conditions
+    # 2. Atomic rename (MoveFileExW) with explicit CreateFileW handle validity checks
     active_log = os.path.join(LOGS_DIR, "probe_active.log")
     rotated_log = os.path.join(LOGS_DIR, "probe_active.1.log")
     with open(active_log, "w", encoding="utf-8") as fh:
         fh.write("line1\n")
 
-    # 2a. Closed handle rename
     ok_closed = bool(kernel32.MoveFileExW(active_log, rotated_log, MOVEFILE_REPLACE_EXISTING))
     err_closed = 0 if ok_closed else ctypes.get_last_error()
 
-    # Recreate active_log and open WITHOUT FILE_SHARE_DELETE (typical Win32 reader/AV lock)
     with open(active_log, "w", encoding="utf-8") as fh:
         fh.write("line2\n")
-    h_no_del_share = kernel32.CreateFileW(
-        active_log,
-        GENERIC_READ,
-        FILE_SHARE_READ,
-        None,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        None,
+
+    h_no_del = kernel32.CreateFileW(
+        active_log, GENERIC_READ, FILE_SHARE_READ, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None
     )
-    ok_locked = False
+    h_no_del_valid = h_no_del not in (None, 0, INVALID_HANDLE_VALUE)
+    h_no_del_open_err = 0 if h_no_del_valid else ctypes.get_last_error()
+    ok_locked = None
     err_locked = None
     try:
-        ok_locked = bool(kernel32.MoveFileExW(active_log, rotated_log, MOVEFILE_REPLACE_EXISTING))
-        err_locked = 0 if ok_locked else ctypes.get_last_error()
+        if h_no_del_valid:
+            ok_locked = bool(kernel32.MoveFileExW(active_log, rotated_log, MOVEFILE_REPLACE_EXISTING))
+            err_locked = 0 if ok_locked else ctypes.get_last_error()
     finally:
-        if h_no_del_share != INVALID_HANDLE_VALUE:
-            kernel32.CloseHandle(h_no_del_share)
+        if h_no_del_valid:
+            kernel32.CloseHandle(h_no_del)
 
-    # 2b. Open WITH FILE_SHARE_READ | FILE_SHARE_DELETE
-    h_with_del_share = kernel32.CreateFileW(
+    h_with_del = kernel32.CreateFileW(
         active_log,
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_DELETE,
@@ -500,67 +653,108 @@ def run_dep_5b_03() -> dict:
         FILE_ATTRIBUTE_NORMAL,
         None,
     )
-    ok_shared_del = False
+    h_with_del_valid = h_with_del not in (None, 0, INVALID_HANDLE_VALUE)
+    h_with_del_open_err = 0 if h_with_del_valid else ctypes.get_last_error()
+    ok_shared_del = None
     err_shared_del = None
     try:
-        ok_shared_del = bool(kernel32.MoveFileExW(active_log, rotated_log, MOVEFILE_REPLACE_EXISTING))
-        err_shared_del = 0 if ok_shared_del else ctypes.get_last_error()
+        if h_with_del_valid:
+            ok_shared_del = bool(kernel32.MoveFileExW(active_log, rotated_log, MOVEFILE_REPLACE_EXISTING))
+            err_shared_del = 0 if ok_shared_del else ctypes.get_last_error()
     finally:
-        if h_with_del_share != INVALID_HANDLE_VALUE:
-            kernel32.CloseHandle(h_with_del_share)
+        if h_with_del_valid:
+            kernel32.CloseHandle(h_with_del)
+
+    if not h_no_del_valid or not h_with_del_valid:
+        rename_status = "INCONCLUSIVE"
+    elif ok_closed and (ok_locked is False) and (err_locked == 32) and (ok_shared_del is True):
+        rename_status = "PASS"
+    else:
+        rename_status = "FAIL"
 
     result["tests"]["atomic_rename"] = {
-        "status": "PASS" if (ok_closed and not ok_locked and ok_shared_del) else "PARTIAL_OR_FAIL",
+        "status": rename_status,
         "closed_handle_rename": {"ok": ok_closed, "win_error": err_closed},
-        "open_handle_without_share_delete": {"ok": ok_locked, "win_error": err_locked},
-        "open_handle_with_share_delete": {"ok": ok_shared_del, "win_error": err_shared_del},
+        "open_handle_without_share_delete": {
+            "share_flags": "FILE_SHARE_READ",
+            "handle_valid": h_no_del_valid,
+            "open_win_error": h_no_del_open_err,
+            "rename_ok": ok_locked,
+            "rename_win_error": err_locked,
+        },
+        "open_handle_with_share_delete": {
+            "share_flags": "FILE_SHARE_READ | FILE_SHARE_DELETE",
+            "handle_valid": h_with_del_valid,
+            "open_win_error": h_with_del_open_err,
+            "rename_ok": ok_shared_del,
+            "rename_win_error": err_shared_del,
+        },
     }
 
-    # 3. FlushFileBuffers on writable handle vs read-only handle
+    # 3. FlushFileBuffers with explicit WriteFile return + bytes_written checks
     flush_target = os.path.join(LOGS_DIR, "flush_test.log")
+    payload = b"flush-probe-line\n"
+    buf = ctypes.create_string_buffer(payload, len(payload))
     h_write = kernel32.CreateFileW(
-        flush_target,
-        GENERIC_WRITE | GENERIC_READ,
-        FILE_SHARE_READ,
-        None,
-        CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        None,
+        flush_target, GENERIC_WRITE | GENERIC_READ, FILE_SHARE_READ, None, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, None
     )
-    ok_flush_write = False
+    h_write_valid = h_write not in (None, 0, INVALID_HANDLE_VALUE)
+    ok_write = False
+    err_write = None
+    bytes_written = 0
+    ok_flush_write = None
     err_flush_write = None
     try:
-        written = wintypes.DWORD(0)
-        data = b"flush-probe-line\n"
-        kernel32.WriteFile(h_write, data, len(data), ctypes.byref(written), None)
-        ok_flush_write = bool(kernel32.FlushFileBuffers(h_write))
-        err_flush_write = 0 if ok_flush_write else ctypes.get_last_error()
+        if h_write_valid:
+            dw_written = wintypes.DWORD(0)
+            ok_write = bool(kernel32.WriteFile(h_write, buf, len(payload), ctypes.byref(dw_written), None))
+            err_write = 0 if ok_write else ctypes.get_last_error()
+            bytes_written = int(dw_written.value)
+            if ok_write and bytes_written == len(payload):
+                ok_flush_write = bool(kernel32.FlushFileBuffers(h_write))
+                err_flush_write = 0 if ok_flush_write else ctypes.get_last_error()
     finally:
-        if h_write != INVALID_HANDLE_VALUE:
+        if h_write_valid:
             kernel32.CloseHandle(h_write)
 
     h_ro = kernel32.CreateFileW(
-        flush_target,
-        GENERIC_READ,
-        FILE_SHARE_READ,
-        None,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        None,
+        flush_target, GENERIC_READ, FILE_SHARE_READ, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None
     )
-    ok_flush_ro = False
+    h_ro_valid = h_ro not in (None, 0, INVALID_HANDLE_VALUE)
+    ok_flush_ro = None
     err_flush_ro = None
     try:
-        ok_flush_ro = bool(kernel32.FlushFileBuffers(h_ro))
-        err_flush_ro = 0 if ok_flush_ro else ctypes.get_last_error()
+        if h_ro_valid:
+            ok_flush_ro = bool(kernel32.FlushFileBuffers(h_ro))
+            err_flush_ro = 0 if ok_flush_ro else ctypes.get_last_error()
     finally:
-        if h_ro != INVALID_HANDLE_VALUE:
+        if h_ro_valid:
             kernel32.CloseHandle(h_ro)
 
+    if not h_write_valid or not h_ro_valid or not ok_write or bytes_written != len(payload):
+        flush_status = "INCONCLUSIVE"
+    elif (ok_flush_write is True) and (ok_flush_ro is False) and (err_flush_ro == 5):
+        flush_status = "PASS"
+    else:
+        flush_status = "FAIL"
+
     result["tests"]["flush_file_buffers"] = {
-        "status": "PASS" if (ok_flush_write and not ok_flush_ro) else "FAIL",
-        "writable_handle": {"ok": ok_flush_write, "win_error": err_flush_write},
-        "readonly_handle_expected_error": {"ok": ok_flush_ro, "win_error": err_flush_ro},
+        "status": flush_status,
+        "api_level_only_note": "API return values do not prove physical disk/SSD persistence against hardware write-cache power loss.",
+        "writable_handle": {
+            "handle_valid": h_write_valid,
+            "write_ok": ok_write,
+            "write_win_error": err_write,
+            "bytes_expected": len(payload),
+            "bytes_written": bytes_written,
+            "flush_ok": ok_flush_write,
+            "flush_win_error": err_flush_write,
+        },
+        "readonly_handle_negative": {
+            "handle_valid": h_ro_valid,
+            "flush_ok": ok_flush_ro,
+            "flush_win_error": err_flush_ro,
+        },
     }
     result["mem_after"] = get_memory_snapshot()
     result["finished_at"] = now_iso()
@@ -568,14 +762,31 @@ def run_dep_5b_03() -> dict:
 
 
 def main() -> int:
-    os.makedirs(RUN_DIR, exist_ok=True)
-    os.makedirs(LOGS_DIR, exist_ok=True)
-    os.makedirs(EMPTY_MODELS_DIR, exist_ok=True)
+    if os.path.exists(PROBE_ROOT):
+        print(
+            json.dumps(
+                {
+                    "status": "ABORTED_PREEXISTING_PROBE_ROOT",
+                    "probe_root": PROBE_ROOT,
+                    "created_by_this_run": False,
+                    "cleanup": {"attempted": False, "status": "SKIPPED_NOT_OWNED_BY_RUN"},
+                },
+                indent=2,
+            )
+        )
+        return 2
+
+    os.mkdir(PROBE_ROOT)
+    created_by_this_run = True
+    os.mkdir(RUN_DIR)
+    os.mkdir(LOGS_DIR)
+    os.mkdir(EMPTY_MODELS_DIR)
 
     report = {
         "python_version": sys.version,
         "os_version": f"{sys.getwindowsversion().major}.{sys.getwindowsversion().minor}.{sys.getwindowsversion().build}",
         "probe_root": PROBE_ROOT,
+        "created_by_this_run": created_by_this_run,
         "started_at": now_iso(),
         "dep_5b_02": None,
         "dep_5b_03": None,
@@ -585,18 +796,20 @@ def main() -> int:
         report["dep_5b_02"] = run_dep_5b_02()
         report["dep_5b_03"] = run_dep_5b_03()
     finally:
-        cleanup_ok = True
+        cleanup_ok = False
         cleanup_err = None
-        try:
-            if os.path.exists(PROBE_ROOT):
+        if created_by_this_run and os.path.exists(PROBE_ROOT):
+            try:
                 shutil.rmtree(PROBE_ROOT)
-        except Exception as exc:  # noqa: BLE001
-            cleanup_ok = False
-            cleanup_err = repr(exc)
+                cleanup_ok = not os.path.exists(PROBE_ROOT)
+            except Exception as exc:  # noqa: BLE001
+                cleanup_err = repr(exc)
         report["cleanup"] = {
+            "created_by_this_run": created_by_this_run,
             "probe_root_removed": not os.path.exists(PROBE_ROOT),
             "cleanup_ok": cleanup_ok,
             "cleanup_error": cleanup_err,
+            "best_effort_only": True,
         }
         report["finished_at"] = now_iso()
 

@@ -1,4 +1,4 @@
-# GATE 1 VALIDATION REPORT — `DEP-5B-02` & `DEP-5B-03` (KAATYA)
+# GATE 1 VALIDATION REPORT — `DEP-5B-02` & `DEP-5B-03` (HARDENED EVIDENCE)
 
 - **Document ID:** `P5-GATE1-VAL-001`
 - **Project:** KAATYA / AI Command Centre
@@ -9,65 +9,79 @@
 
 ---
 
-## 1. Environment & Tool Versions (Observed)
+## 1. Distinction of Evidence Categories
+
+This report separates:
+1. **Verified Publication Facts:** Exact file paths, byte counts, and SHA-256 hashes verified against local and GitHub bytes.
+2. **Probe Observations:** Raw telemetry emitted by `gate1_probe.py` (`stdout`, `stderr` logs, `icacls` output, Win32 return codes, `GlobalMemoryStatusEx` snapshots).
+3. **Script Assertions:** Programmatic checks inside `gate1_probe.py` (HTTP response assertions, `GetAclInformation`/`GetAce` SID/flag assertions, `CreateFileW` handle-validity assertions, `WriteFile` byte-count assertions).
+4. **Manually Inspected Evidence:** Reviewed JSON telemetry and `icacls` principal output in this report.
+5. **Unverified Behavior & Limitations:** Capabilities outside the tested probe scope (listed explicitly in Section 5).
+
+---
+
+## 2. Environment, Commands & Telemetry (Probe Observations)
 
 - **OS:** Microsoft Windows NT `10.0.19045.0` (Windows 10 Build 19045)
 - **Python:** `3.14.7 (tags/v3.14.7:823f032, Aug 5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]`
-- **Sidecar Binary (Read-Only):** `A:\MASTER AI\Runtime_And_Tools\llama.cpp\llama-server.exe` — `version: 1.1.0-dev (build 12864, commit 2924a0e26)`, built with Clang 22.1.8 for Windows x86_64
-- **Disposable Probe Root:** `C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE` (`%LOCALAPPDATA%\KAATYA_GATE1_PROBE\`)
-- **Production App Data Touched:** **None** (`%LOCALAPPDATA%\KAATYA\` untouched; `App\src-tauri` absent: `APP_SRC_TAURI_EXISTS=False`)
+- **Sidecar Binary (Read-Only):** `A:\MASTER AI\Runtime_And_Tools\llama.cpp\llama-server.exe` — `version: 1.1.0-dev (build 12864, commit 2924a0e26)`
+- **Disposable Probe Root:** `C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE` (`created_by_this_run: true`; pre-existing-root abort guard active)
+- **Command Executed:** `python "A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe.py"`
+- **`DEP-5B-02` Command:** `A:\MASTER AI\Runtime_And_Tools\llama.cpp\llama-server.exe --host 127.0.0.1 --port 58625 --api-key-file C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE\run\probe_8768874c59a51e12.key --models-dir C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE\empty_models` *(stdout/stderr redirected to disposable files inside `PROBE_ROOT\logs\`)*
+- **Execution Window:** `2026-12-04T20:46:40.293452+05:30` to `2026-12-04T20:46:42.051794+05:30`
+- **Memory (`GlobalMemoryStatusEx`, `total_phys_mib: 16260.05`, `commit_limit_mib: 27485.58`):**
+  - `DEP-5B-02`: Before `8100.46 MiB` -> During `8087.34 MiB` -> After `8100.36 MiB` (`50%` load)
+  - `DEP-5B-03`: Before `8100.36 MiB` -> After `8098.61 MiB` (`50%` load)
+- **Process Exit Verification (`DEP-5B-02`):** PID `4208` terminated (`proc_returncode: 1`), `GetExitCodeProcess` (`open_process_handle: true`, `get_exit_code_ok: true`, `exit_code: 1 != 259`, `exited: true`).
+- **Cleanup Verification:** `created_by_this_run: true`, `probe_root_removed: true`, `cleanup_ok: true`, `cleanup_error: null`, `best_effort_only: true`.
 
 ---
 
-## 2. Exact Commands & Parameters Executed
+## 3. Separate Subtest Results & Script Assertions
 
-1. **Probe Runner:**
-   `python "A:\MASTER AI\Documentation\05_Phase_5\gate_1_validation\gate1_probe.py"`
-2. **`DEP-5B-02` Spawned Sidecar Command (Probe-Owned):**
-   `A:\MASTER AI\Runtime_And_Tools\llama.cpp\llama-server.exe --host 127.0.0.1 --port 58404 --api-key-file C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE\run\probe_8a01267c6204a8ed.key --models-dir C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE\empty_models`
-3. **`DEP-5B-03` DACL Verification Command:**
-   `icacls` against `C:\Users\Devil's Will\AppData\Local\KAATYA_GATE1_PROBE\run` and `dacl_child_test.key`.
+### 3.1 `DEP-5B-02` — `llama-server.exe` (`build 12864`, `--models-dir` Router Mode) `--api-key-file`
+- **Result:** **`PASS` (`READ_ONCE_AT_STARTUP`)** *(scoped strictly to `1.1.0-dev build 12864` in `--models-dir` router mode over `127.0.0.1:58625`)*
+- **Raw Observations & Script Assertions:**
+  - `health_poll_count: 1`, `/health` -> `200 {"status":"ok"}`.
+  - **Phase 1 (Initial `KEY_A`):** `no_key -> 401`, `KEY_A -> 200 {"data":[],"object":"list"}`, `KEY_B -> 401`.
+  - **Phase 2 (After overwrite to `KEY_B`):** `KEY_A -> 200`, `KEY_B -> 401`.
+  - **Phase 3 (After delete):** `KEY_A -> 200`, `KEY_B -> 401`.
+  - Script asserted no `<= 0` or `>= 500` HTTP errors and expected Phase 1 baseline before classifying `READ_ONCE_AT_STARTUP`.
 
----
+### 3.2 `DEP-5B-03` (a) — Option C DACL (`SetNamedSecurityInfoW`, `GetAclInformation`/`GetAce`, `icacls`)
+- **Result:** **`PASS`**
+- **Raw Observations & Script Assertions:**
+  - `SetEntriesInAclW_rc=0`, `SetNamedSecurityInfoW_rc=0`.
+  - Programmatic `GetNamedSecurityInfoW` + `GetAclInformation` + `GetAce` on `RUN_DIR`: `rc_get=0`, `acl_info_ok: true`, `sd_control_hex=0x9404`, `se_dacl_protected: true`, `owner_sid == expected_owner_sid` (`S-1-5-21-3815868221-3232157522-4134544586-1000`), `ace_count: 6` (explicit + `OI|CI|IO` ACEs strictly for `S-1-5-21-...-1000`, `S-1-5-18`, `S-1-5-32-544`; `inherited: false`; `dir_assertions_ok: true`; zero broad-access SIDs).
+  - Programmatic `GetAce` on `dacl_child_test.key`: `ace_count: 3`, all `inherited: true` (`0x10`), exact 3 Option C SIDs, `child_assertions_ok: true`.
+  - `icacls_dir_rc=0`, `icacls_child_rc=0` (manually inspected: `Devil's Will:(F)`, `NT AUTHORITY\SYSTEM:(F)`, `BUILTIN\Administrators:(F)`).
+  - Negative missing-path check: `missing_path_rc=2` (`ERROR_FILE_NOT_FOUND`).
 
-## 3. Probe Sequence, Timestamps & Memory/Process Telemetry
+### 3.3 `DEP-5B-03` (b) — Atomic Rename (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`)
+- **Result:** **`PASS`**
+- **Raw Observations & Script Assertions:**
+  - Closed handle: `ok=true, win_error=0`.
+  - Open handle (`FILE_SHARE_READ` without `FILE_SHARE_DELETE`): `handle_valid: true`, `open_win_error=0`, `rename_ok: false`, `rename_win_error=32` (`ERROR_SHARING_VIOLATION`).
+  - Open handle (`FILE_SHARE_READ | FILE_SHARE_DELETE`): `handle_valid: true`, `open_win_error=0`, `rename_ok: true`, `rename_win_error=0`.
 
-- **Overall Probe Window:** `2026-12-04T20:39:06.156323+05:30` to `2026-12-04T20:39:08.493444+05:30` (sequential execution).
-- **`DEP-5B-02` (`2026-12-04T20:39:06.156623` – `20:39:08.320011`):**
-  - Spawned PID: `10628` on `127.0.0.1:58404` (`ready: true`, `health_poll_count: 1`, `/health` -> `200 {"status":"ok"}`).
-  - Memory (`GlobalMemoryStatusEx`, `total_phys_mib: 16260.05`, `commit_limit_mib: 27485.58`):
-    - Before: `47%` load · `avail_phys_mib: 8517.49` · `avail_commit_mib: 18465.54`
-    - During: `47%` load · `avail_phys_mib: 8508.38` · `avail_commit_mib: 18457.13`
-    - After: `47%` load · `avail_phys_mib: 8517.82` · `avail_commit_mib: 18465.39`
-  - Process Termination: `proc.terminate()` -> `proc_returncode: 1`, `GetExitCodeProcess` (`OpenProcess` handle=true, `get_exit_code_ok: true`, `exit_code: 1 != 259`, `exited: true`).
-- **`DEP-5B-03` (`2026-12-04T20:39:08.320183` – `20:39:08.491473`):**
-  - Memory: Before `avail_phys_mib: 8517.89` -> After `avail_phys_mib: 8515.76` (`47%` load).
-- **Cleanup Verification:**
-  - `probe_root_removed: true`, `cleanup_ok: true`, `cleanup_error: null`.
-
----
-
-## 4. Measured Results & Status (`PASS` / `FAIL` / `INCONCLUSIVE`)
-
-| Probe ID | Test Component | Status | Raw Observed Results |
-|---|---|---|---|
-| `DEP-5B-02` | `llama-server.exe` `b12864` `--api-key-file` read timing | **`PASS` (`READ_ONCE_AT_STARTUP`)** | **Phase 1 (Initial `KEY_A`):** `no_key -> 401`, `KEY_A -> 200 {"data":[],"object":"list"}`, `KEY_B -> 401`.<br>**Phase 2 (After overwriting key file to `KEY_B`):** `KEY_A -> 200`, `KEY_B -> 401`.<br>**Phase 3 (After deleting key file):** `KEY_A -> 200`, `KEY_B -> 401`. |
-| `DEP-5B-03` (a) | `SetNamedSecurityInfoW` / `GetNamedSecurityInfoW` + `PROTECTED_DACL_SECURITY_INFORMATION` (Option C) | **`PASS`** | `SetEntriesInAclW_rc=0`, `SetNamedSecurityInfoW_rc=0`, `GetNamedSecurityInfoW_rc=0`, `sd_control_hex=0x9404`, `se_dacl_protected=true`, `observed_owner_sid == expected_owner_sid` (`S-1-5-21-3815868221-3232157522-4134544586-1000`). `icacls` confirmed explicit ACEs **only** for `Devil's Will:(F)`, `NT AUTHORITY\SYSTEM:(F)`, `BUILTIN\Administrators:(F)` (zero broad-access ACEs). Child file inherited Option C `(I)(F)`. Missing-path negative check returned `rc=2` (`ERROR_FILE_NOT_FOUND`). |
-| `DEP-5B-03` (b) | `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING)` atomic rename | **`PASS`** | Closed handle: `ok=true, win_error=0`.<br>Open handle *without* `FILE_SHARE_DELETE`: `ok=false, win_error=32` (`ERROR_SHARING_VIOLATION`).<br>Open handle *with* `FILE_SHARE_READ \| FILE_SHARE_DELETE`: `ok=true, win_error=0`. |
-| `DEP-5B-03` (c) | `FlushFileBuffers` | **`PASS`** | Writable handle: `ok=true, win_error=0`.<br>Read-only handle (negative test): `ok=false, win_error=5` (`ERROR_ACCESS_DENIED`). |
+### 3.4 `DEP-5B-03` (c) — `FlushFileBuffers` (API-Level Behavior Only)
+- **Result:** **`PASS`** *(API-level only)*
+- **Raw Observations & Script Assertions:**
+  - Writable handle: `handle_valid: true`, `write_ok: true`, `write_win_error=0`, `bytes_expected=17`, `bytes_written=17`, `flush_ok: true`, `flush_win_error=0`.
+  - Read-only negative handle: `handle_valid: true`, `flush_ok: false`, `flush_win_error=5` (`ERROR_ACCESS_DENIED`).
 
 ---
 
-## 5. Explicit Limitations & Remaining Unverified Claims
+## 4. Unverified Behavior & Explicit Limitations
 
-1. **`DEP-5B-02` Scope Limit:** Tested in router mode (`--models-dir <empty>`) on `127.0.0.1:58404`; proves `--api-key-file` is read once at startup and cached in memory, allowing `WP-5B-01` to unlink the key file immediately after startup health succeeds. It does **not** validate `llama-server.exe` `Host`-header rejection, socket-handle inheritance, or `/shutdown` behavior (those `DEP-5B-02` sub-items for `WP-5B-03`/`05` remain `UNVERIFIED`).
-2. **`DEP-5B-03` Scope Limit:** Proves Win32 API calls (`SetNamedSecurityInfoW`, `GetNamedSecurityInfoW`, `MoveFileExW`, `FlushFileBuffers`) succeed and return expected sharing/access errors under controlled probe handles. It does **not** test third-party antivirus filter interference, actual power-loss hardware persistence, `Win32 JobObject` containment (`WP-5B-03`), `GetExtendedTcpTable` (`WP-5B-03`), or `FILE_FLAG_OPEN_REPARSE_POINT` (`WP-5B-02`)—those remain `UNVERIFIED` until their respective Gate 1 / Wave validations.
-3. **No Physical Erasure Claim:** Deleting disposable key files is best-effort cleanup only; physical SSD/NTFS erasure is never claimed.
+1. **`DEP-5B-02` Scope Limit:** Applies only to `llama-server.exe` `1.1.0-dev build 12864` in `--models-dir` router mode over `127.0.0.1`; does **not** generalize to all production modes and does **not** validate `Host`-header rejection, socket inheritance, `/shutdown`, or Alternative B lifecycle behavior (`WP-5B-03`/`05`).
+2. **`DEP-5B-03` Scope Limit:** Untested `DEP-5B-03` subcomponents (`Win32 JobObject` `KILL_ON_JOB_CLOSE`, `GetExtendedTcpTable` PID-port check, `FILE_FLAG_OPEN_REPARSE_POINT`) remain **`UNVERIFIED`**.
+3. **No Physical Persistence or Erasure Claim:** `FlushFileBuffers` success is API-level only and does not prove power-loss durability or physical persistence; disposable cleanup is best-effort only and does not guarantee physical erasure.
+4. **Antivirus / Filter Interference:** Real-time third-party antivirus/filter interference during rotation was not tested (`UNVERIFIED`).
 
 ---
 
-## 6. Evidence Artifact Hashes (Local SHA-256)
+## 5. Corrected Probe Artifact Hash (Verified Publication Fact)
 
-- `gate1_probe.py`: `20806` bytes · SHA-256 `588362e70817b7614fe306b57de7642290342d2e40c6e1bf669f3c3aa1c57562`
-- `DEC5B06_ENGINEERING_SPECIFICATION.md`: `6905` bytes · SHA-256 `c49cbbad1cd81e1e087b619d938e7e4d36c56e620b15af52dcc4b15004211a0e`
-- *(Hash of `GATE_1_VALIDATION_REPORT.md` itself is recorded in the publication output.)*
+- `gate1_probe.py`: `29244` bytes · SHA-256 `190fb2a5d0036646024b34d76d73fc8c5aa7d6f05e0f0d07da5dec3f24087578`
+- *(Hashes and byte sizes of `GATE_1_VALIDATION_REPORT.md` and `DEC5B06_ENGINEERING_SPECIFICATION.md` are recorded in the publication verification output.)*
