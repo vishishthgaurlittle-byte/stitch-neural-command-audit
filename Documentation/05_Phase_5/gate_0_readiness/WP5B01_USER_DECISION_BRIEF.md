@@ -4,7 +4,7 @@
 - **Project:** KAATYA / AI Command Centre
 - **Workspace:** `A:\MASTER AI`
 - **Date:** `2026-12-04`
-- **Baseline Commit:** `2bbb9afa3d2eb54ff3a60958e843c65e37320466` (`main`)
+- **Baseline Commit:** `b6ef8b1f0d677d0d07a82c3bccdea8f2ca5c9793` (`main`)
 - **Governance Status:**
   - `DEC-5B-03`: **`PENDING USER DECISION`**
   - `DEC-5B-05`: **`PENDING USER DECISION`**
@@ -28,9 +28,16 @@ This brief provides the verified technical trade-offs needed for you to decide *
 1. **Retention duration (days):** Controls how long rotated logs remain in `%LOCALAPPDATA%\KAATYA\logs\` before age-based deletion. Longer retention aids delayed root-cause forensics but increases stored diagnostic history and HDD footprint.
 2. **Maximum individual log file size (MiB):** Bounds how large the active log file grows before rotation triggers. Too small causes frequent file churn on the `150 GiB` HDD; too large makes single-file inspection slow and risks losing larger chunks if a single file is purged.
 3. **Maximum total storage quota (MiB):** Caps total space across active, rotated, and archived logs under `%LOCALAPPDATA%\KAATYA\logs\`. Note: **a logging quota bounds KAATYA's own log directory only; it does not imply a hard guarantee against host disk exhaustion caused by external Windows processes or other data.**
-4. **Rotation behavior at individual file limit:** Active file closes atomically, renames with sequence/timestamp, and opens a fresh active file under the same protected DACL (`SEC-SC-25-PROPOSED`).
-5. **Behavior when total quota is reached:** Purging the oldest *operational* diagnostic files first preserves recent context, **but deleting old logs is not always safe** (it can erase security audit evidence of earlier failed auth or blocked tool attempts). Therefore, operational diagnostics and security audit events (`SCR-11`) should remain separated, with disk-full/quota-exhaustion dropping verbose operational logs first and surfacing in-memory critical security alerts rather than crashing or spilling to `%TEMP%`.
-6. **Abnormal termination & recovery behavior:** On crash or power loss, already-flushed log lines remain on disk; on restart, KAATYA must preserve the crashed session's log (never silently discard it) and rotate/recover cleanly so post-crash diagnostics remain intact, while enforcing unified redaction (`SEC-SC-25-PROPOSED`) and best-effort unlink/delete cleanup (never claiming physical SSD/NTFS erasure).
+4. **Rotation behavior at individual file limit (Intended Requirement — `UNVERIFIED`):** The intended implementation requirement is to close the active file, perform an atomic/safe rename with sequence/timestamp, and open a fresh active file under the same protected DACL (`SEC-SC-25-PROPOSED`). **Atomic rotation on Windows is an intended implementation requirement, not an already-verified guarantee.** Future validation must test Windows open-handle locking, concurrent writers, captured sidecar `stdout`/`stderr` streams, antivirus/filesystem-filter interference, and recovery after an interrupted rotation (`NOT TESTED`).
+5. **Behavior when allocations or total quota are reached:**
+   - **Operational diagnostic logs vs. security audit events:** Operational diagnostic logs capture verbose runtime/sidecar troubleshooting traces; security audit events (`SCR-11`) record security-relevant accountability metadata (auth failures, blocked tool calls, ACL errors, lifecycle transitions, cloud approvals/denials).
+   - **When operational logs reach their allocation:** Oldest operational files are rotated/purged first to stay within operational limits.
+   - **When security audit events reach their allocation:** Without a separate cap or overflow policy, audit logging must either rotate oldest audit records (losing older security history), block/drop lower-priority operational logs to reclaim space, or surface an in-memory critical security alert (`SCR-11`).
+   - **When both categories together approach or exceed the total directory quota:** **Audit events cannot always be preserved within a shared total quota without a defined allocation, reserved capacity, or category-specific retention rule.** Deleting old logs is not always safe because it can erase earlier forensic/audit evidence. How the total quota is partitioned between operational logs and security audit events (e.g., dedicated audit-log quota, reserved capacity, or overflow priority) remains an **unresolved design dependency** (`UNRESOLVED DESIGN DEPENDENCY — NO VALUE CHOSEN HERE`).
+   - **Disk-full / unwritable fallback:** Surface in-memory critical security alerts rather than crashing or spilling unredacted data to `%TEMP%`.
+6. **Crash and power-loss durability (`UNVERIFIED`):**
+   - Distinguish four distinct durability stages: (a) data accepted by the application logger in user-space memory, (b) data written to OS filesystem/page buffers, (c) data explicitly flushed toward the storage device (`FlushFileBuffers` / `sync_all`), and (d) data actually recoverable after abnormal termination or power loss.
+   - **Physical persistence is not promised.** Whether flushed lines survive a crash or power loss depends on Rust logger implementation, NTFS metadata/journaling, and storage drive write-cache behavior, and remains subject to future verification (`UNVERIFIED`). On restart, KAATYA must preserve any recoverable crashed-session log (never silently discard it), enforce unified redaction (`SEC-SC-25-PROPOSED`), and treat unlink/delete cleanup as best-effort only.
 
 ### 2.2 Illustrative Policy Profiles (Non-Binding Reference Examples)
 
@@ -41,7 +48,7 @@ This brief provides the verified technical trade-offs needed for you to decide *
 | **Troubleshooting Usefulness** | Limited; multi-day issues or repeated Alt B restarts may rotate out quickly | Good balance for multi-day troubleshooting and Phase 6 integration debugging | Best for long-running Phase 6 diagnostics and intermittent HDD/sidecar faults |
 | **Privacy & Exposure Considerations** | Lowest residual prompt/metadata history on disk | Moderate history; relies strictly on `SEC-SC-25-PROPOSED` redaction & DACLs | Largest history on disk; any pre-redaction native DLL crash dump or unredacted debug field persists longer |
 | **Risks of Excessive Growth** | Very low; rotates aggressively | Low if quota enforced across both Rust & sidecar streams | Higher if verbose sidecar `stdout`/`stderr` floods rotation |
-| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs while retaining recent security audit records within cap | Rarely hits quota unless verbose sidecar tracing is enabled |
+| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs; audit preservation depends on unresolved category-allocation rule | Rarely hits quota unless verbose sidecar tracing is enabled |
 
 ### 2.3 Required User Decision (`DEC-5B-03` — Unfilled)
 

@@ -3,7 +3,7 @@
 - **Document ID:** `P5-GATE0-BRIEF-002`
 - **Project:** KAATYA / AI Command Centre
 - **Date:** `2026-12-04`
-- **Baseline Commit:** `2bbb9afa3d2eb54ff3a60958e843c65e37320466` (`main`)
+- **Baseline Commit:** `b6ef8b1f0d677d0d07a82c3bccdea8f2ca5c9793` (`main`)
 
 ---
 
@@ -18,6 +18,8 @@
 | **Documented Assumption / Design Target** | Unified Rust Core redaction pipeline wraps both Rust logs and captured sidecar `stdout`/`stderr`, separating security audit events (`SCR-11`) from operational diagnostics. | `P5-SEC-REM-001` Sec 5.7 (`SEC-SC-25-PROPOSED`) |
 | **Unknown (`UNVERIFIED`)** | Exact Win10 Build 19045 behavior of `SetNamedSecurityInfoW` / `GetNamedSecurityInfoW` in Rust Core and whether any Windows backup/antivirus hook interacts with Option A vs B vs C (`DEP-5B-03`). | `GATE_0_USER_DECISIONS_AND_BLOCKERS.md` (`DEP-5B-03`) |
 | **Unknown (`UNVERIFIED`)** | Whether `llama-server.exe` (`b12864`) reads `--api-key-file` once at startup or continuously (`DEP-5B-02`), affecting minimum key-file lifetime on disk. | `GATE_0_USER_DECISIONS_AND_BLOCKERS.md` (`DEP-5B-02`) |
+| **Unknown (`UNVERIFIED`)** | Windows 10 log-rotation atomicity under open handles, concurrent writers, sidecar `stdout`/`stderr` streams, antivirus/filter interference, and interrupted-rotation recovery, plus actual crash/power-loss durability of flushed log data. | `WP5B01_USER_DECISION_BRIEF.md` Sec 2.1 |
+| **Unresolved Design Dependency** | Dedicated audit-log quota, reserved capacity, or overflow-partitioning rule between operational diagnostic logs and security audit events within the total `DEC-5B-03` directory quota. | `WP5B01_USER_DECISION_BRIEF.md` Sec 2.1 |
 
 ---
 
