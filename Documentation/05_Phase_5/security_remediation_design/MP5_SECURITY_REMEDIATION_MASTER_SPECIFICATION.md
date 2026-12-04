@@ -149,16 +149,40 @@ This specification resolves the architectural and specification gaps recorded in
 - **Rotation & Revocation:** Mandatory rotation on every Coordinator unload/reload and every heavy-worker spawn. Revocation is logical (process termination + new CSPRNG key in new instance; old key never reused) plus physical file cleanup.
 - **Exposure Minimization & Failure:** Never passed via CLI args, env vars, or logs. Failure to generate, write, or rotate aborts launch/restart (`fail closed`). Concurrent restart attempts serialized by Rust Core lifecycle lock.
 
-#### SQLite Checkpoint Integrity & Authenticity (`SEC-SC-19-PROPOSED`)
-**Critical Distinction:** A plain checksum (e.g., CRC32/SHA-256) detects **accidental corruption** (bit rot, torn write), **not** unauthorized modification by an attacker who can alter both the SQLite file and its checksum. Cryptographic authenticity (MAC/signature) requires key custody, trust-anchor, rotation, and anti-rollback protection.
+#### SQLite Checkpoint Integrity, Authenticity & Anti-Rollback (`SEC-SC-19-PROPOSED`)
+**Status:** `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`
 
-| Required Property | Design Requirement |
-|---|---|
-| Accidental corruption detection | Mandatory atomic transaction + integrity digest over canonicalized checkpoint payload + schema version. |
-| Unauthorized modification & origin authenticity | **Requires decision/mechanism:** If threat model includes same-user local file tampering, a keyed MAC (e.g., HMAC-SHA256 with DPAPI-sealed local key) is required; document clearly that DPAPI protects against offline/other-user tampering, not malware running as the same user. |
-| Replay & rollback resistance | Monotonic `checkpoint_seq` + `generation_id` bound into authenticated metadata and compared against last-known monotonic counter. |
-| Schema & atomicity | Explicit `schema_version` check; SQLite `BEGIN IMMEDIATE ... COMMIT` + `PRAGMA wal_checkpoint(TRUNCATE)` before unload. |
-| Unresolved Design Dependency | Choice between integrity-only (corruption defense) vs. DPAPI-keyed HMAC (anti-tamper defense against other-user/offline modification) is marked `REQUIRES USER DECISION` / `BLOCKED BY DEPENDENCY` (threat-model scope confirmation). |
+**1. Explicit Separation of Security Properties (Never Conflated):**
+- **Accidental corruption detection:** Detects bit rot, torn writes, or storage truncation (via atomic SQLite transaction + checksum/digest). Does **not** authenticate origin or stop tampering.
+- **Unauthorized modification detection:** Detects any alteration to checkpoint bytes after write; requires cryptographic authentication if the attacker can also recalculate a plain checksum.
+- **Checkpoint-origin authenticity:** Proves the checkpoint was produced by KAATYA's key-holding Rust Core rather than an unprivileged external process.
+- **Replay detection:** Detects reuse of an already-consumed command/event or checkpoint sequence within the same session/generation.
+- **Rollback detection:** Detects substitution of an older *validly authenticated* checkpoint file (`checkpoint_seq < latest_committed_seq`) over a newer one. **A MAC or signature authenticates bytes, not freshness; a counter stored only inside the SQLite database cannot stop rollback if an attacker replaces the entire SQLite file.**
+- **Crash consistency & atomic checkpoint replacement:** Ensures interrupted writes leave either the complete previous checkpoint or the complete new checkpoint (`BEGIN IMMEDIATE ... COMMIT` + `PRAGMA wal_checkpoint(TRUNCATE)`).
+- **Schema & version compatibility:** Rejects incompatible or downgraded schema formats via explicit `schema_version` checks.
+
+**2. Threat Model (4 Distinct Threat Classes):**
+- **Threat Class 1 — Accidental failure:** Power loss, process crash, partial write, storage corruption, interrupted checkpoint replacement.
+- **Threat Class 2 — Unauthorized external modification:** Another unprivileged local user or unauthorized process lacking access to protected application keys/state.
+- **Threat Class 3 — Same-user compromise:** Malware or an attacker operating with the same Windows user privileges as KAATYA (can access user-owned files, potentially invoke user-scoped DPAPI, and restore older user-accessible checkpoint files). **DPAPI-protected keys alone do NOT prevent rollback by same-user malware.**
+- **Threat Class 4 — Privileged compromise:** Administrator or `SYSTEM`-level attacker with full control over the host OS and protected application state.
+
+**3. Anti-Rollback Option Evaluation (No Unverified Mechanism Assumed):**
+
+| Option | Security Properties | Resisted Threat Classes | NOT Resisted | Custody / Availability / Portability | Failure & Evidence Needed |
+|---|---|---|---|---|---|
+| **Opt 1: Atomic SQLite + Digest + Threat-Model Exclusion** | Corruption detection, crash consistency, schema check | Class 1 (Accidental) | Class 2 (if checksum recomputed), Class 3, Class 4 | Zero external key custody; fully portable on Windows 10 | Fails closed on corrupt digest; cannot claim tamper or rollback defense |
+| **Opt 2: DPAPI-Sealed HMAC Key + External OS-Protected Counter** | Corruption + origin auth (vs Class 2) + rollback vs Class 2 | Class 1, Class 2 | Class 3 (same-user can call DPAPI & overwrite user-writable counter), Class 4 | User-scoped DPAPI key; Windows-only; counter desync on backup restore blocks load | Fails closed on HMAC/counter mismatch; requires DPAPI + counter sync validation |
+| **Opt 3: Hardware-Backed Monotonic Counter (e.g., TPM NV)** | Hardware-anchored freshness | Class 1, Class 2, potentially Class 3 (if OS-gated) | Class 4 (admin/SYSTEM) | Requires TPM 2.0 + Windows TBS/NV write permissions (`NOT VERIFIED` on host; wear/quota limits) | **Feasibility NOT established**; unavailable without TPM/privileges |
+| **Opt 4: Trusted External Authority** | External freshness anchor | Class 1, Class 2, Class 3 (for state anchored remotely) | Class 4, offline operation | Breaks KAATYA local-first offline requirement (`NFR-006`) | Fails closed when offline if mandatory |
+
+**4. Separated Acceptance Criteria (`NOT TESTED`):**
+- **Corruption detection (`SEC-TEST-B03a`):** Mutated/truncated checkpoint bytes are detected and rejected fail-closed (`Class 1`).
+- **Authentication (`SEC-TEST-B03b`, if Opt 2 selected):** Unauthenticated/external modifications without key access are rejected (`Class 2`).
+- **Freshness & rollback resistance:** **`ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`**. Same-user (`Class 3`) and privileged (`Class 4`) rollback are **explicitly not guaranteed** without a verified independent freshness anchor; residual risk is documented unless the user selects and Phase 6 validates an external/hardware anchor.
+
+**5. User Decision Required (`REQUIRES USER DECISION`):**
+Choose between: (a) **Opt 1** (corruption/crash consistency only; simplest recovery, no tamper/rollback claim), (b) **Opt 2** (DPAPI-HMAC against Class 2 external tampering; accepts same-user Class 3 limitation and backup-restore lockouts), or (c) **Investigate Opt 3** (TPM feasibility study before committing).
 
 #### EventRouter Restart & Replay Security (`SEC-SC-20-PROPOSED`)
 - **Identities:** Every command/event carries `(event_id [UUIDv4], command_id, correlation_id, causation_id, generation_id, idempotency_key, expires_at)`.
@@ -166,7 +190,7 @@ This specification resolves the architectural and specification gaps recorded in
 - **Expiry & Revalidation:** Stale events (`now > expires_at` or `generation_id != active_generation` unless explicitly marked `deferrable_across_unload`) are dropped and audited. Deferred events must pass fresh authorization against `G + 1` policy before dispatch.
 - **Bounded Queue:** Persistent deferred queue has an explicit max depth and age cap (`NUMERIC POLICY REQUIRES USER DECISION`); overflow rejects new low-priority background work fail-closed without dropping security/cancel events.
 
-**Acceptance Criteria:** Future lifecycle tests (`SEC-TEST-B01`–`B06`) verify shutdown/restart key rotation, stale `K_G` rejection, SQLite checkpoint corruption/rollback rejection, `EventRouter` replay/generation rejection, and crash recovery. (`NOT TESTED`.)
+**Acceptance Criteria:** Future lifecycle tests (`SEC-TEST-B01`–`B06`) verify shutdown/restart key rotation, stale `K_G` rejection, SQLite checkpoint corruption/authentication rejection (with rollback resistance marked `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`), `EventRouter` replay/generation rejection, and crash/interrupted-checkpoint recovery. (`NOT TESTED`.)
 
 ---
 
@@ -182,12 +206,16 @@ This specification resolves the architectural and specification gaps recorded in
   2. **Post-Bind Socket Ownership Verification:** Before sending any bearer token or prompt, Rust Core queries the Windows TCP table (`GetExtendedTcpTable`) to verify that `127.0.0.1:<port>` is `LISTEN`ing and owned **exclusively** by the exact spawned child `PID` (and no dual-stack wildcard `0.0.0.0` / `::` listener exists).
   3. If ownership verification fails or times out, immediately terminate the child via JobObject, discard the key, and fail closed.
 
-#### `Host`-Header & DNS-Rebinding Validation (`SEC-SC-21-PROPOSED`)
+#### `Host`-Header & DNS-Rebinding Validation — 3-Layer Verification Model (`SEC-SC-21-PROPOSED`)
 - **Attack:** External domain `evil.example` resolves to `127.0.0.1` via DNS rebinding; browser sends `Host: evil.example:<port>`. Simply allowing `localhost` and `127.0.0.1` in CORS does not stop `Host`-header abuse if the server ignores `Host` or if non-CORS simple requests reach it.
 - **Required Policy:**
   - Accepted `Host` headers strictly limited to exact `127.0.0.1:<port>` (or `[::1]:<port>` only if IPv6 loopback is explicitly enabled; default IPv4 `127.0.0.1` only).
   - Reject `localhost` if not needed by internal Rust Core client (Rust Core connects directly to `127.0.0.1:<port>`), and reject any other hostname, bare IP without matching port, malformed authority, multiple `Host` headers, or `X-Forwarded-Host` / proxy headers with `HTTP 421 Misdirected Request` or `403 Forbidden`.
-  - **Dependency Note:** Whether `llama-server.exe` (`b12864`) natively enforces strict `Host`-header allowlisting is `NOT VERIFIED`. If `llama-server.exe` lacks strict `Host` validation, Rust Core must interpose a local loopback reverse proxy or verify/patch sidecar capability before Phase 6 acceptance (`BLOCKED BY DEPENDENCY`).
+  - **Three Distinct Verification Layers (Never Conflated):**
+    - **Layer 1 — HTTP Server Validation (`SEC-TEST-C02`):** Raw TCP/HTTP `Host`-header parsing, accepted/rejected authority forms, malformed `Host`, unexpected ports, IPv4/IPv6 loopback handling, and rejection of unauthorized request destinations. **A Layer 1 raw HTTP `Host`-header test is NOT proof that full browser-based DNS rebinding is blocked.**
+    - **Layer 2 — Browser & WebView2 Behavior (`SEC-TEST-C03`, `SEC-TEST-H02`):** Origin policy, cross-origin request behavior, simulated DNS-rebinding browser resolution/connection behavior, credential exposure, navigation restrictions, and dev/prod origin separation.
+    - **Layer 3 — End-to-End Application Boundary (`SEC-TEST-C04`, `SEC-TEST-H01`, `SEC-TEST-H03`):** Browser-to-sidecar authentication, `Host` + `Origin` enforcement together, request forgery attempts, unauthorized local clients, and port allocation/process identity.
+  - **Dependency Note:** Whether `llama-server.exe` (`b12864`) natively enforces strict `Host`-header allowlisting is `NOT VERIFIED`. If `llama-server.exe` lacks strict `Host` validation, Rust Core must interpose a local loopback reverse proxy or verify/patch sidecar capability before Phase 6 acceptance (`BLOCKED BY DEPENDENCY`). DNS-rebinding protection remains **`NOT VERIFIED`** until all three layers pass.
 
 #### Origin, CORS & Authentication (`SEC-SC-08`, `SEC-SC-10`)
 - **Trusted Origins:**
@@ -197,27 +225,30 @@ This specification resolves the architectural and specification gaps recorded in
 - **Dev-to-Prod Isolation:** Dev origin allowances are gated behind compile-time `#[cfg(debug_assertions)]` / release-build assertions; release builds reject `http://localhost:*` dev origins.
 - **Authentication:** Every sidecar HTTP endpoint (including `/health` if it exposes state, or `/v1/*` inference endpoints) requires `Authorization: Bearer <K_G>` validated with constant-time comparison; `401/403` responses are logged redacted (`SEC-SC-15`) without echoing the submitted token.
 
-**Acceptance Criteria:** Future tests (`SEC-TEST-C01`–`C05`) verify port-hijack detection via PID mismatch, `Host`-header / DNS-rebinding rejection (`403`/`421`), CORS `*` absence, dev/prod origin separation, and `401` rejection without valid token. (`NOT TESTED`.)
+**Acceptance Criteria:** Future tests verify Layer 1 port-hijack detection (`SEC-TEST-C01`), Layer 1 `Host`-header rejection (`SEC-TEST-C02`), Layer 2 DNS-rebinding browser simulation (`SEC-TEST-C03`), Layer 2/3 CORS & dev/prod origin separation (`SEC-TEST-C04`), and `401` bearer-auth enforcement (`SEC-TEST-C05`). (`NOT TESTED`.)
 
 ---
 
 ### 5.4 Workstream D — Windows API-Key & Temporary-Secret Handling (`SPR-F04` — HIGH)
 **Resolves:** `SPR-F04` | **Controls:** `SEC-SC-22-PROPOSED`; clarifies `SEC-SC-04`, `SEC-SC-14`, `SEC-SC-15`.
 
-#### Exact Secret-File Lifecycle Requirements (`SEC-SC-22-PROPOSED`)
-1. **Creating Principal:** Rust Core process running under the interactive user's Windows security context.
-2. **Permitted Readers:** Strictly the creating user SID (owner) only; `SYSTEM` or `Administrators` only if required by OS handle mechanics and explicitly documented, **never** `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`.
-3. **Inheritance Disabled:** Explicit protected DACL (`PROTECTED_DACL_SECURITY_INFORMATION` in Win32 `SetNamedSecurityInfoW` / `SECURITY_ATTRIBUTES` at creation time) so parent folder ACEs cannot grant read access.
-4. **Owner & ACE Verification:** After directory/file creation and before writing the key, Rust Core queries and asserts owner SID == current process user SID and zero unexpected ACEs; fail closed if verification fails.
-5. **Private Temp Directory:** Dedicated per-app directory under `%LOCALAPPDATA%\KAATYA\run\` (never shared `%TEMP%`), created with protected owner-only DACL before any secret file is created inside it.
+#### Exact Windows DACL & Secret-File Lifecycle Policy (`SEC-SC-22-PROPOSED`)
+1. **File Owner & Creating Principal:** Rust Core process running under the interactive user's Windows security context; file and directory owner SID must be the current application user SID.
+2. **Permitted vs. Prohibited Principals (Reconciled Policy):**
+   - **Normal application access:** Current application user SID (Full Control / Read / Write / Delete / Change-DACL as owner).
+   - **OS & Administrative access (`SYSTEM` and `Administrators`):** Permitted **only** where required for Windows OS handle/service/recovery mechanics and explicitly documented in the security descriptor; note explicitly that `SYSTEM` and `Administrators` inherently possess host-level privileges (`SeDebugPrivilege`, `SeBackupPrivilege`, `SeTakeOwnershipPrivilege`) on Windows and are outside the unprivileged local-process threat boundary.
+   - **Strictly prohibited principals:** `Users`, `Everyone`, `Authenticated Users`, `ALL APPLICATION PACKAGES`, `Guests`, and any other non-admin local user SID must have **zero** ACEs (zero read, write, delete, or metadata access).
+3. **Inheritance Disabled & Explicit ACEs Only:** Both `%LOCALAPPDATA%\KAATYA\run\` and every `*.key` file must disable DACL inheritance (`PROTECTED_DACL_SECURITY_INFORMATION` via Win32 `SetNamedSecurityInfoW` / explicit `SECURITY_ATTRIBUTES` at creation time) and contain **only** explicit ACEs matching item 2.
+4. **Owner & ACE Verification:** After directory/file creation and before writing the key, Rust Core queries and asserts `owner_sid == current_user_sid`, `SE_DACL_PROTECTED` is set, and zero unexpected principals/ACEs exist; fail closed (abort sidecar launch and delete empty file) if verification fails.
+5. **Private Temp Directory:** Dedicated per-app directory under `%LOCALAPPDATA%\KAATYA\run\` (never shared `%TEMP%`), created with protected non-inherited DACL before any secret file is created inside it.
 6. **Unpredictable Naming & Collision Prevention:** Cryptographically random filename (`<uuid_or_128bit_hex>.key`) opened with `create_new(true)` (`CREATE_NEW` disposition) to prevent symlink/pre-creation races.
 7. **Delivery & Lifetime Minimization:** Passed exclusively via `--api-key-file <path>` (never `--api-key` CLI arg or environment variable). Once `llama-server.exe` completes startup (`/health` `200`), evaluate immediate deletion if `llama-server.exe` reads the key once at startup (`NOT VERIFIED` whether `b12864` caches key in memory or re-reads; `BLOCKED BY DEPENDENCY`). Otherwise keep file open/locked or delete immediately upon shutdown.
 8. **Normal Shutdown Cleanup:** Delete key file immediately after sidecar process exit is confirmed (`GetExitCodeProcess != STILL_ACTIVE`).
 9. **Abnormal Termination & Reboot Orphan Cleanup:** On every Rust Core startup (before launching any sidecar), sweep `%LOCALAPPDATA%\KAATYA\run\`: identify stale `*.key` files whose owning PID in accompanying lock/metadata is dead or from a prior boot session (`GetTickCount64` / boot-time marker), and remove them safely without touching any non-KAATYA directory or active instance's key file.
 10. **Exposure Reduction:** Redact keys from all logs, error messages, command-line diagnostics, and support bundles; exclude secret memory buffers from crash dumps where supported (e.g., `Zeroize` on drop).
 
-#### Critical Secure-Erasure Correction
-**Overwriting a temporary secret file with zeros before deletion does NOT guarantee physical secure erasure on Windows.** Modern SSD wear-leveling, NTFS journaling, filesystem caching, Volume Shadow Copy / snapshots, and TRIM behavior can retain prior blocks. Overwrite-before-delete, if retained, is **best-effort cleanup only**. Primary security relies on: (a) restricting access via protected owner-only DACLs at creation, (b) minimizing persistence lifetime, (c) avoiding copies, (d) reliable logical revocation (per-instance CSPRNG key invalid on process exit), and (e) deterministic orphan cleanup.
+#### Critical Secure-Erasure & Cleanup Terminology Invariant
+**Overwriting a file before deleting it is best-effort cleanup only and does not guarantee secure erasure on SSDs, NTFS, journaling filesystems, snapshots, caches, or wear-levelled storage.** Primary security relies on: (a) minimizing secret persistence on disk, (b) restricting access via protected non-inherited DACLs at creation, (c) minimizing secret lifetime, (d) avoiding unnecessary copies, (e) reliable logical revocation (per-instance CSPRNG key invalid on process exit), (f) safe orphan detection and cleanup without deleting unrelated files, and (g) honest residual-risk documentation.
 
 **Alternative Transport Evaluation:** Inherited anonymous pipe or stdin key delivery avoids disk persistence altogether, **but** `llama-server.exe` (`b12864`) currently documents `--api-key-file` and `LLAMA_ARG_API_KEY_FILE` (`P5-MP4BB-003`), not fd/pipe key delivery. Pipe/handle delivery is recorded as a future upstream dependency (`BLOCKED BY DEPENDENCY`).
 
@@ -277,7 +308,7 @@ This specification resolves the architectural and specification gaps recorded in
 
 #### Secure Logging Policy (`SEC-SC-25-PROPOSED`)
 1. **Covered Artifacts:** Application logs, security audit events (`SCR-11`), captured sidecar `stdout`/`stderr`, crash reports, diagnostic bundles, temporary diagnostic files, rotated logs, and archived logs.
-2. **Windows DACLs & Isolation:** Logs stored under `%LOCALAPPDATA%\KAATYA\logs\` with inheritance disabled and owner-only Windows DACL (matching `SEC-SC-22-PROPOSED` principal rules) so other local users/unprivileged processes cannot read or tamper with logs.
+2. **Windows DACLs & Isolation:** Logs stored under `%LOCALAPPDATA%\KAATYA\logs\` with inheritance disabled (`PROTECTED_DACL_SECURITY_INFORMATION`) and the same reconciled DACL policy as `SEC-SC-22-PROPOSED` (current user owner + optional documented `SYSTEM`/`Administrators` only; zero ACEs for `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`).
 3. **Unified Redaction & Log-Injection Defense:**
    - All Rust logs **and** captured `llama-server.exe` / `whisper-cli.exe` `stdout`/`stderr` streams pass through a mandatory Rust Core redaction pipeline before hitting disk or `SCR-11`.
    - Scrub bearer tokens, `--api-key-file` contents, DPAPI-decrypted cloud keys, `Authorization` headers, and sensitive user prompts/payloads (configurable privacy mode).
@@ -332,7 +363,7 @@ This specification resolves the architectural and specification gaps recorded in
 3. Windows 10 Win32 JobObject handle inheritance and `GetExtendedTcpTable` PID-port checks are `NOT TESTED` in Rust Core.
 
 ### 7.2 Policy Decisions Requiring Explicit User Input (`REQUIRES USER DECISION`)
-1. **SQLite Checkpoint Authenticity Tier (`SEC-SC-19-PROPOSED`):** Whether Phase 6 requires corruption-only detection (integrity digest) or DPAPI-keyed HMAC against other-user/offline tampering.
+1. **SQLite Checkpoint Authenticity & Anti-Rollback Tier (`SEC-SC-19-PROPOSED`):** `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`. User decision required between Opt 1 (corruption/crash consistency only), Opt 2 (DPAPI-HMAC against Class 2 external tampering with explicit Class 3 same-user exclusion), or Opt 3 (TPM feasibility investigation).
 2. **Cloud Image-Gen Numeric Spending Limits (`SEC-SC-24-PROPOSED`):** Exact per-operation, daily, and monthly spending caps and cooldown thresholds.
 3. **Log Retention & Storage Caps (`SEC-SC-25-PROPOSED`):** Exact log retention duration (days) and maximum disk quota (MiB).
 4. **EventRouter Deferred Queue Limits (`SEC-SC-20-PROPOSED`):** Maximum deferred queue depth and event expiry TTL across Alternative B unloads.
