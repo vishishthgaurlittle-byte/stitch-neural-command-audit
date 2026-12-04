@@ -1,0 +1,66 @@
+# GATE 0 USER DECISIONS AND BLOCKERS — KAATYA
+
+- **Document ID:** `P5-GATE0-002`
+- **Project:** KAATYA / AI Command Centre
+- **Date:** `2026-12-04`
+- **Rule:** No option is selected on the user's behalf. All five `DEC-5B-*` items remain **`USER DECISION REQUIRED`**.
+
+---
+
+## 1. Five Open Security-Design Decisions (`DEC-5B-01` – `DEC-5B-05`)
+
+### `DEC-5B-01` — SQLite Anti-Rollback & Trust-Anchor Strategy
+- **Available Documented Options:**
+  - **Opt 1 (Corruption-only):** Atomic SQLite WAL + integrity digest.
+  - **Opt 2A (DPAPI + DB-stored counter):** User-scoped DPAPI HMAC + counter inside SQLite.
+  - **Opt 2B (DPAPI + separate Windows-profile counter):** User-scoped DPAPI HMAC + separate user-profile freshness file/registry key.
+  - **Opt 3 (TPM 2.0 monotonic/NV counter):** Hardware-backed freshness probe.
+  - **Opt 4 (Remote trusted service):** External freshness anchor.
+- **Security & Operational Consequences:** Opt 1 detects accidental corruption (`Class 1`) only; Opt 2A does **not** stop rollback (counter rolls back with DB); Opt 2B stops accidental DB-only rollback (`Class 2`) but **cannot** stop same-user malware (`Class 3`) and risks lockout on backup restore; Opt 3 requires unverified TPM hardware/TBS privileges; Opt 4 breaks local-first offline operation (`NFR-006`).
+- **Dependencies:** `DEP-5B-04` (TPM 2.0 feasibility if Opt 3 chosen).
+- **Work Packages Blocked:** `WP-5B-05` (and indirectly `WP-5B-07` hard-cap claim).
+- **Information Needed for User to Decide:** Whether v1 threat model excludes `Class 3` same-user rollback (allowing Opt 1 or Opt 2B) or requires a bounded TPM 2.0 feasibility probe (Opt 3) before `WP-5B-05`.
+
+### `DEC-5B-02` — Cloud Image-Generation Spending Policy & Thresholds
+- **Available Documented Options:** User-defined per-operation confirmation threshold, daily cap, monthly cap, retry cooldown, and confirmation rule (`DEC-005` per-request default vs. revocable workspace opt-in).
+- **Security & Operational Consequences:** Per-op approval enforces local consent; local SQLite ledger provides **best-effort accounting only** (not a guaranteed hard cap while SQLite anti-rollback is unresolved and due to provider billing/timeout delays). Hard cap requires verified provider-side API limits.
+- **Dependencies:** `DEC-5B-01` (if stronger local ledger anti-rollback is desired).
+- **Work Packages Blocked:** `WP-5B-07` only (does **not** block `WP-5B-01`–`06`).
+- **Information Needed for User to Decide:** Exact numeric currency caps (per-op, daily, monthly), cooldown, and confirmation preference.
+
+### `DEC-5B-03` — Log Retention, Rotation & Disk Quota
+- **Available Documented Options:** User-defined retention duration (days), single-file rotation size (MiB), total disk quota (MiB) for `%LOCALAPPDATA%\KAATYA\logs\`, and operational vs. security-audit purge priority.
+- **Security & Operational Consequences:** Bounds disk usage on the `150 GiB` HDD while preserving `SCR-11` security accountability; fail-closed/ring-buffer behavior drops verbose diagnostics before security alerts when full.
+- **Dependencies:** None technical.
+- **Work Packages Blocked:** `WP-5B-01` (final config).
+- **Information Needed for User to Decide:** Exact retention days, max file MiB, and total log cap MiB.
+
+### `DEC-5B-04` — `EventRouter` Deferred Queue Depth & TTL
+- **Available Documented Options:** User-defined max queued event count, expiry TTL (seconds/minutes), and overflow behavior (reject low-priority background events while preserving cancel/security events).
+- **Security & Operational Consequences:** Prevents unbounded memory/SQLite growth during `~15–35s` HDD Coordinator unload/reload cycles (`UD-MP4B-001`).
+- **Dependencies:** `UD-MP4B-001` Alternative B lifecycle timing.
+- **Work Packages Blocked:** `WP-5B-05`.
+- **Information Needed for User to Decide:** Exact max queue depth and event TTL.
+
+### `DEC-5B-05` — DACL Access & Recovery Policy (`%LOCALAPPDATA%\KAATYA\run\`, `logs\`)
+- **Available Documented Options:**
+  - **Opt A:** Current-user owner SID only (`FILE_ALL_ACCESS`).
+  - **Opt B:** Current-user owner SID + `SYSTEM` (Read/Delete).
+  - **Opt C:** Current-user owner SID + `SYSTEM` + `Administrators`.
+- **Security & Operational Consequences:** All options disable inheritance (`PROTECTED_DACL_SECURITY_INFORMATION`) and grant **zero** ACEs to `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`. Opt A minimizes principal surface (admin recovery requires `SeTakeOwnershipPrivilege`); Opt B/C add OS/admin recovery convenience while acknowledging `SYSTEM`/`Administrators` already hold host-level privileges (`SeDebugPrivilege`/`SeBackupPrivilege`).
+- **Dependencies:** `DEP-5B-03` (Win10 DACL APIs).
+- **Work Packages Blocked:** `WP-5B-01` (independent of Coordinator model and memory reserve).
+- **Information Needed for User to Decide:** Preference between Opt A (strict owner-only), Opt B (owner + `SYSTEM`), or Opt C (owner + `SYSTEM` + `Administrators`).
+
+---
+
+## 2. Six Technical Dependencies (`DEP-5B-01` – `DEP-5B-06`)
+
+| ID | Description | Classification | Blocked Work Packages |
+|---|---|---|---|
+| `DEP-5B-01` | `App\src-tauri` scaffold, `tauri.conf.json`, Windows 10 WebView2 prod origin (`tauri.localhost` vs `tauri://localhost`) & `connect-src` CSP | **`BLOCKED`** *(scaffold absent: `APP_SRC_TAURI_EXISTS=False`)* / **`UNVERIFIED`** | `WP-5B-06` |
+| `DEP-5B-02` | `llama-server.exe` (`b12864`) inherited socket support, native `Host` validation vs Rust reverse proxy need, `/shutdown` endpoint, and `--api-key-file` read timing | **`UNVERIFIED`** | `WP-5B-01`, `03`, `05` |
+| `DEP-5B-03` | Windows 10 Build 19045 Rust behavior for Win32 JobObjects, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, and `SetNamedSecurityInfoW` DACLs | **`UNVERIFIED`** | `WP-5B-01`, `02`, `03` |
+| `DEP-5B-04` | Windows 10 TPM 2.0 monotonic-counter availability & TBS/NV permissions | **`UNVERIFIED`** | `WP-5B-05` *(only if `DEC-5B-01` Opt 3 chosen)* |
+| `DEP-5B-05` | `App\vite.config.ts` dev server port configuration (currently undefined) | **`UNVERIFIED`** | `WP-5B-06` |
+| `DEP-5B-06` | Local FLUX.2 diffusion runtime (`stable-diffusion.cpp` absent from `Runtime_And_Tools\`) | **`OUT OF SCOPE`** | None in MP-5B *(post-MP-5B)* |
