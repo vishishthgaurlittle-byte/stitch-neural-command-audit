@@ -7,52 +7,79 @@
 
 ---
 
-## 1. Unresolved User Decisions (`USER DECISION REQUIRED`)
+## 1. Decision Categorization (Global vs. Work-Package-Specific vs. Deferred)
 
-### `DEC-5B-01` — SQLite Checkpoint Authenticity & Anti-Rollback Trust-Anchor Strategy (`SEC-SC-19-PROPOSED` / `WP-5B-05`)
-- **Status:** **`USER DECISION REQUIRED`** *(Blocking `WP-5B-05` implementation; `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`)*
-- **Why It Matters:** A plain checksum detects accidental corruption (`Class 1`) only; a MAC/HMAC authenticates bytes against external modification (`Class 2`) but does not prevent rollback if an attacker replaces both the DB and its internal counter. Same-user malware (`Class 3`) can access user files and user-scoped DPAPI, and privileged attackers (`Class 4`) control the host OS.
-- **Options:**
-  1. **Option 1 — Atomic SQLite + Integrity Digest (Corruption-Only):** Resists `Class 1` accidental corruption/crash; zero key custody; easiest backup/restore; makes **no** tamper or rollback claim.
-  2. **Option 2 — DPAPI-Sealed HMAC + External OS-Protected Counter:** Resists `Class 1` and `Class 2` (other local users/offline file edits); **does not** resist `Class 3` same-user malware or `Class 4` Admin/SYSTEM; backup/restore of DB without counter triggers lockout.
-  3. **Option 3 — Hardware-Backed Monotonic Counter Feasibility Study (e.g., TPM 2.0 NV):** Evaluates whether host TPM 2.0 NV counters are available, accessible without admin elevation, and fast enough on Win10 `i3-6100T` before committing.
-- **Reversibility & Resource Impact:** Opt 1 -> Opt 2 is additive via schema migration; Opt 3 requires hardware/OS testing first. Opt 1/2 add negligible CPU/RAM overhead (`<1 ms` per unload).
-- **Evidence Needed to Decide:** User's threat-model boundary preference (whether `Class 3` same-user rollback is out-of-scope or requires a separate TPM feasibility study).
-- **Advisory Recommendation (Not Selected):** Adopt **Option 1** or **Option 2** with explicit `Class 3`/`Class 4` threat-model exclusion for v1, or authorize a bounded TPM feasibility check (`Option 3`) before `WP-5B-05` Gate 1.
-
-### `DEC-5B-02` — Cloud Image-Generation Numeric Spending Limits & Approval Behavior (`SEC-SC-24-PROPOSED` / `WP-5B-07`)
-- **Status:** **`USER DECISION REQUIRED`** *(Blocking `WP-5B-07`)*
-- **Why It Matters:** Prevents accidental or model-looped cloud API overspend (`UD-MP4B-005`).
-- **Options:** User must specify numeric ceilings (per-operation confirmation threshold, daily cap, monthly cap, and retry cooldown) and confirm whether per-request confirmation remains universal (`DEC-005` default) or allows revocable workspace opt-in up to a cap. *(No currency/numeric values invented here.)*
-- **Security & Resource Consequences:** Fail-closed when SQLite budget ledger is unavailable; negligible CPU/RAM impact.
-- **Reversibility:** High (configurable policy stored in SQLite/settings).
-- **Evidence Needed:** User-approved numeric caps and currency/provider tier preference.
-
-### `DEC-5B-03` — Log Retention Duration, Rotation & Disk Quota (`SEC-SC-25-PROPOSED` / `WP-5B-01`)
-- **Status:** **`USER DECISION REQUIRED`** *(Blocking `WP-5B-01` final config)*
-- **Why It Matters:** Bounds disk usage on the `150 GiB` HDD while preserving security auditability (`SCR-11`).
-- **Options:** User must specify retention duration (days), max single-file rotation size (MiB), and total log storage cap (MiB), plus whether operational logs auto-purge while security audit logs retain longer within the cap. *(No numeric values invented here.)*
-- **Reversibility:** High (runtime policy configuration).
-
-### `DEC-5B-04` — `EventRouter` Deferred Queue Max Depth & Expiry TTL (`SEC-SC-20-PROPOSED` / `WP-5B-05`)
-- **Status:** **`USER DECISION REQUIRED`** *(Blocking `WP-5B-05`)*
-- **Why It Matters:** Bounds memory/SQLite queue growth while the Coordinator is unloaded during heavy tasks (`~15–35s` HDD load + task runtime) without silently dropping cancel/security events.
-- **Options:** User must approve max deferred event count and expiry TTL (seconds/minutes), plus overflow policy (reject new low-priority background work fail-closed while preserving user cancel/security events). *(No numeric values invented here.)*
-- **Reversibility:** High (Rust Core config).
-
-### `DEC-5B-05` — Additional Governance Decisions Already Pending Outside Security (`UD-MP4B-002`, `UD-MP4B-003`)
-- **Status:** **`USER DECISION REQUIRED`** *(Preserved)*
-- **Items:** (1) Final Coordinator model selection (`UD-MP4B-003`: `Qwen3-1.7B-Q4_K_M` vs `SmolLM2-1.7B-Instruct-Q4_K_M` vs `qwen2.5-1.5b-instruct-q4_k_m` — **not selected here**); (2) System-wide memory testing & numeric reserve approval (`UD-MP4B-002` — **not approved here**); (3) Optional `SYSTEM`/`Administrators` ACE inclusion policy confirmation for `SEC-SC-22-PROPOSED` / `25-PROPOSED` DACLs (vs. pure current-user ACEs if OS handle mechanics permit).
+1. **Category 1 — Global Implementation Authorization:** Required before any MP-5B implementation begins (`Gate 0`: overall scope, WP scope & exclusions, threat model & boundaries, implementation order, rollback/recovery expectations, permitted files/subsystems).
+2. **Category 2 — Work-Package-Specific Prerequisites:** Block only the specific package(s) that depend on them (`DEC-5B-01` & `DEC-5B-04` -> `WP-5B-05`; `DEC-5B-02` -> `WP-5B-07`; `DEC-5B-03` & `DEC-5B-05` -> `WP-5B-01`; `DEP-5B-01`/`05` -> `WP-5B-06`; `DEP-5B-02` -> `WP-5B-03`/`05`; Alt B lifecycle validation -> `WP-5B-05` acceptance).
+3. **Category 3 — Deferred Decisions That Need Not Block Unrelated Work:** `UD-MP4B-003` (final Coordinator model), `UD-MP4B-002` (numeric memory reserve), `UD-MP4B-001` (Alt B lifecycle validation), and `UD-MP4B-005` (hybrid image-gen policy). Specifically, `UD-MP4B-003` and `UD-MP4B-002` are **NOT** universal prerequisites for `WP-5B-01`, `02`, `03`, `04`, or `06`.
 
 ---
 
-## 2. Technical Dependencies (`UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`)
+## 2. Work-Package-Specific Unresolved User Decisions (`USER DECISION REQUIRED`)
+
+### `DEC-5B-01` — SQLite Checkpoint Authenticity & Anti-Rollback Trust-Anchor Strategy (`SEC-SC-19-PROPOSED` / `WP-5B-05`)
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-05` checkpoint authenticity/anti-rollback; `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`)*
+- **Distinction of Properties (8 Separate Concepts):** (1) *Accidental corruption* (bit rot/torn write), (2) *Unauthorized modification*, (3) *Checkpoint authenticity* (produced by key-holding Rust Core), (4) *Replay of an older authentic checkpoint*, (5) *Rollback and freshness* (detecting older valid snapshots), (6) *Crash consistency & atomic replacement* (`BEGIN IMMEDIATE` + `wal_checkpoint(TRUNCATE)`), (7) *Same-user compromise* (malware under user SID), (8) *Privileged compromise* (Admin/`SYSTEM`).
+- **Mandatory Rule:** **A counter stored only inside SQLite is rolled back with SQLite. A DPAPI-protected HMAC key alone does NOT establish rollback resistance against same-user compromise.**
+
+| Option | Protects | Does NOT Protect | Survives Old DB Snapshot? | Same-User Malware? | Admin / `SYSTEM`? | Dependencies & Recovery | Perf / Reliability & Validation Needed |
+|---|---|---|---|---|---|---|---|
+| **Opt 1: Corruption Detection Only** (Atomic SQLite + digest) | Accidental corruption & crash consistency | External tampering, authenticity, replay, rollback | **No** | Defeated | Defeated | Zero external keys; easiest backup/restore | `<1 ms`; validate with `SEC-TEST-B03a` |
+| **Opt 2A: DPAPI Key + DB-Stored Counter** | Accidental corruption + external unprivileged edit (`Class 2`) | **Rollback** (counter rolls back with DB), same-user/admin | **No** | Defeated (DPAPI + file access) | Defeated | User-scoped DPAPI; no separate counter file | `<1 ms`; cannot claim anti-rollback |
+| **Opt 2B: DPAPI Key + Separate Windows-Profile Freshness Anchor** (e.g., separate DPAPI-sealed counter file/registry key) | Corruption + `Class 2` external edit + accidental DB-only snapshot restore | **Same-user malware** (can invoke user DPAPI & overwrite user registry/file), Admin/`SYSTEM` | Only if old DB restored *without* rolling back the separate anchor | **Defeated** (same-user can reset anchor) | Defeated | Anchor desync on backup restore blocks load; needs explicit recovery policy | `<2 ms`; validate desync & `Class 2` (`UNVERIFIED`) |
+| **Opt 3: TPM 2.0 Monotonic / NV Counter** | Hardware-anchored freshness (if OS-gated) | Privileged Admin/`SYSTEM` | **Yes** (if NV write succeeds) | Resisted only if OS/ACL gates TPM NV from normal user code | Defeated | Requires TPM 2.0 hardware, Windows TBS/NV permissions, NV wear/quota | `UNVERIFIED` on host Win10 `i3-6100T`; TPM feasibility probe required |
+| **Opt 4: Remote Trusted Service** | External freshness anchor | Privileged local host, offline use | **Yes** (when online) | Resisted for remote-anchored state | Defeated locally | **Breaks local-first offline requirement (`NFR-006`)** | Network latency; fails closed offline |
+
+- **Advisory Recommendation (Not Selected):** Adopt **Opt 1** or **Opt 2B** with explicit `Class 3`/`Class 4` rollback exclusion for v1, or authorize a bounded `Opt 3` TPM feasibility study before `WP-5B-05` Gate 1.
+
+### `DEC-5B-02` — Cloud Image-Generation Spending Policy & Guarantees (`SEC-SC-24-PROPOSED` / `WP-5B-07`)
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-07` only; does NOT block `WP-5B-01`–`06`)*
+- **Honest Enforcement Scope (Consistent with Unresolved SQLite Rollback):**
+  - **Per-operation user approval:** Enforces a local consent boundary (`DEC-005` default).
+  - **Local SQLite budget ledger:** Provides accounting and **best-effort budget enforcement only**—**NOT** a guaranteed hard spending cap while SQLite rollback resistance is unresolved.
+  - **Provider-side account/API limits:** A true hard spending cap requires a provider-supported server-side limit (`UNVERIFIED` per provider). If none exists, the UI must disclose that limitation.
+  - **Failure & Edge Cases:** Network/service unavailable -> fail closed; ledger corrupt/inconsistent -> fail closed; restoration of an older ledger snapshot -> resets local counters unless external anti-rollback exists; concurrent/duplicate requests -> single-flight lock + `idempotency_key` + explicit retry confirmation; retry/timeout uncertainty & provider billing/reporting delays -> local ledger can lag actual provider billing.
+- **Decision Required:** User must specify numeric spending thresholds/caps (no currency or rupee cap invented here) and approval policy (`DEC-005`).
+
+### `DEC-5B-03` — Log Retention Duration, Rotation & Disk Quota (`SEC-SC-25-PROPOSED` / `WP-5B-01`)
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-01` final config)*
+- **Decision Required:** User must specify retention duration (days), max single-file rotation size (MiB), and total log quota (MiB) for `%LOCALAPPDATA%\KAATYA\logs\` on the `150 GiB` HDD. *(No numeric values invented here.)*
+
+### `DEC-5B-04` — `EventRouter` Deferred Queue Max Depth & Expiry TTL (`SEC-SC-20-PROPOSED` / `WP-5B-05`)
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-05`)*
+- **Decision Required:** User must approve max deferred event count, expiry TTL, and overflow behavior (reject low-priority background work fail-closed while preserving user cancel/security events). *(No numeric values invented here.)*
+
+### `DEC-5B-05` — Windows DACL Access & Recovery Policy (`SEC-SC-22-PROPOSED`, `25-PROPOSED` / `WP-5B-01`)
+- **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-01`; independent of Coordinator model and memory reserve choices)*
+- **Protected Boundaries:** `%LOCALAPPDATA%\KAATYA\run\` (`*.key`) and `%LOCALAPPDATA%\KAATYA\logs\` (`*.log`).
+- **Mandatory Invariants:** Owner SID == current application user SID; inheritance disabled (`PROTECTED_DACL_SECURITY_INFORMATION`); explicit ACEs only; **zero** ACEs for `Users`, `Everyone`, `Authenticated Users`, or `ALL APPLICATION PACKAGES`.
+- **Alternatives & Trade-Offs (Do NOT assume `SYSTEM` or `Administrators` ACEs are automatically required or harmless):**
+  1. **Opt A — Current-User SID Only (`FILE_ALL_ACCESS` for Owner):** Minimizes principal surface; compatible with normal Windows user operation (`UNVERIFIED` whether any Windows service/backup tool complains); if user profile SID is lost/corrupted, Admin must take ownership (`SeTakeOwnershipPrivilege`) to recover/delete.
+  2. **Opt B — Current-User SID + `SYSTEM` Read/Delete:** Needed only if OS/service mechanics require `SYSTEM`; `SYSTEM` already holds host-level privileges (`SeDebugPrivilege`/`SeBackupPrivilege`), so adding it is non-trivial if a `SYSTEM` service is abused, though `SYSTEM` can bypass DACLs anyway via privileges.
+  3. **Opt C — Current-User SID + `SYSTEM` + `Administrators`:** Simplifies admin/IT repair and cleanup without `TakeOwnership`, at the cost of explicit admin ACE visibility.
+- **Future Verification:** `icacls` / Win32 `GetNamedSecurityInfoW` inspection (`SEC-TEST-D01`, `D02`, `G01` — `NOT EXECUTED`).
+
+---
+
+## 3. Deferred Project Decisions (`Category 3` — Do Not Block Unrelated Security Work)
+
+| Decision ID | Authoritative Status | Impact on MP-5B |
+|---|---|---|
+| `UD-MP4B-001` | Alternative B decided; lifecycle validation **`OUTSTANDING`** | Blocks lifecycle-dependent acceptance in `WP-5B-05` only; does not block `WP-5B-01`–`04`, `06`. |
+| `UD-MP4B-002` | Test first, then determine safe limit; numeric reserve **`NOT APPROVED`** | Does not block `WP-5B-01`–`04`, `06`, `07`. |
+| `UD-MP4B-003` | All 3 candidates tested; final Coordinator model **`NOT SELECTED`** | Does not block `WP-5B-01`–`04`, `06`, `07`. |
+| `UD-MP4B-004` | Review plan, then build; implementation **`NOT AUTHORIZED`** | Global Gate 0 boundary. |
+| `UD-MP4B-005` | Hybrid direction decided (online-first, local later) | Local diffusion out-of-scope for MP-5B; cloud path gated by `DEC-5B-02` in `WP-5B-07`. |
+
+---
+
+## 4. Technical Dependencies (`UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`)
 
 | Dependency ID | Affected Work Package(s) | Technical Unknown / Prerequisite | Current Status |
 |---|---|---|---|
-| `DEP-5B-01` | `WP-5B-06` | `App\src-tauri` and `tauri.conf.json` do not exist (`APP_SRC_TAURI_EXISTS=False`); exact Windows 10 WebView2 production origin (`tauri.localhost` vs `tauri://localhost`) and `connect-src` behavior unverified | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
-| `DEP-5B-02` | `WP-5B-03`, `05`, `01` | `llama-server.exe` (`b12864`) support for: (a) inherited listening socket handles, (b) native strict `Host`-header rejection vs needing a Rust loopback reverse proxy, (c) clean `/shutdown` endpoint, and (d) startup-only vs continuous `--api-key-file` reads / pipe delivery | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
-| `DEP-5B-03` | `WP-5B-01`, `02`, `03` | Windows 10 Build 19045 Rust behavior for Win32 JobObject `KILL_ON_JOB_CLOSE`, `GetExtendedTcpTable` PID-port check, `FILE_FLAG_OPEN_REPARSE_POINT`, and `SetNamedSecurityInfoW` protected DACLs | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
-| `DEP-5B-04` | `WP-5B-05` | Windows 10 TPM 2.0 monotonic-counter availability/permissions (only relevant if user selects `DEC-5B-01` Opt 3) | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
-| `DEP-5B-05` | `WP-5B-06` | `App\vite.config.ts` currently defines no dev server port; must pin explicit dev port for `SEC-SC-10` / `21-PROPOSED` dev-only allowlist | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
-| `DEP-5B-06` | *(Post-MP-5B)* | Local FLUX.2 diffusion runtime (`stable-diffusion.cpp`) absent from `Runtime_And_Tools\`; feasibility separate per `UD-MP4B-005` | `OUT OF SCOPE FOR MP-5B` |
+| `DEP-5B-01` | `WP-5B-06` | `App\src-tauri` and `tauri.conf.json` absent (`APP_SRC_TAURI_EXISTS=False`); Win10 WebView2 prod origin (`tauri.localhost` vs `tauri://localhost`) & `connect-src` unverified | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
+| `DEP-5B-02` | `WP-5B-03`, `05`, `01` | `llama-server.exe` (`b12864`) inherited socket support, native `Host` validation vs Rust proxy need, `/shutdown` endpoint, and `--api-key-file` read timing unverified | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
+| `DEP-5B-03` | `WP-5B-01`, `02`, `03` | Win10 Build 19045 Rust behavior for Win32 JobObject, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, `SetNamedSecurityInfoW` | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
+| `DEP-5B-04` | `WP-5B-05` | Win10 TPM 2.0 monotonic-counter availability/permissions (only if `DEC-5B-01` Opt 3 selected) | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
+| `DEP-5B-05` | `WP-5B-06` | `App\vite.config.ts` defines no dev port yet | `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED` |
+| `DEP-5B-06` | *(Post-MP-5B)* | Local FLUX.2 runtime (`stable-diffusion.cpp`) absent from `Runtime_And_Tools\`; feasibility separate | `OUT OF SCOPE FOR MP-5B` |

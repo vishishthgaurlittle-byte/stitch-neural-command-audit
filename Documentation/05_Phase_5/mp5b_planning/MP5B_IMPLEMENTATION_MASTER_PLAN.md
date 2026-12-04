@@ -69,17 +69,17 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-01` — Core Secret Lifecycle, Protected Windows DACLs & Unified Logging Foundation
 - **Scope & Controls:** `SEC-SC-03`, `SEC-SC-04`, `SEC-SC-15`, `SEC-SC-22-PROPOSED`, `SEC-SC-25-PROPOSED` (`SPR-F04`, `SPR-F07`).
 - **Sequencing Rationale:** Every downstream package requires CSPRNG bearer-key generation (`BCryptGenRandom`), protected non-inherited Windows DACLs (`%LOCALAPPDATA%\KAATYA\run\` and `logs\`), unified Rust + sidecar `stdout`/`stderr` redaction, CRLF/ANSI sanitization, and startup orphan key-file sweeps.
-- **Prerequisites:** Gate 0 & Gate 1; User decision `DEC-5B-03` (log retention/quota); `llama-server.exe` `b12864` `--api-key-file` read-timing check.
+- **Prerequisites:** Gate 0 (Category 1 Global Authorization); `DEC-5B-03` (log retention/quota) and `DEC-5B-05` (DACL access & recovery choice); `llama-server.exe` `b12864` `--api-key-file` read-timing check (`DEP-5B-02`). *(Does NOT require `UD-MP4B-003` final Coordinator model or `UD-MP4B-002` numeric memory reserve.)*
 - **Expected Subsystems Affected (Future):** Rust Core `security/csprng`, `security/dacl`, `security/keyfile`, `logging/redactor`.
-- **Risks & Interactions:** Reconciled DACL policy permits current user owner + optional documented `SYSTEM`/`Administrators` only (zero `Users`/`Everyone`/`Authenticated Users`/`ALL APPLICATION PACKAGES`). Best-effort unlink/delete + orphan cleanup only (no physical SSD/NTFS erasure claim).
+- **Risks & Interactions:** DACL policy (`DEC-5B-05`: pure owner vs. optional documented `SYSTEM`/`Administrators` ACEs) must be decided before final ACL rules are locked; `SYSTEM`/`Administrators` carry host-level privileges and are not assumed harmless or automatically required. Best-effort unlink/delete + orphan cleanup only (no physical SSD/NTFS erasure claim).
 - **Acceptance Criteria & Tests:** `SEC-TEST-D01`–`D05`, `SEC-TEST-G01`–`G03` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Fail closed (abort launch, delete empty key file) on ACL verification error; startup orphan sweep removes stale `*.key` files safely without touching unrelated files.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 approval.
+- **Authorization Gate:** Requires Gate 0 (Global) + `DEC-5B-03` + `DEC-5B-05` + Gate 1 + Gate 2.
 
 ### `WP-5B-02` — Handle-Based Filesystem & Reparse-Point Security Layer
 - **Scope & Controls:** `SEC-SC-11`, `SEC-SC-23-PROPOSED` (`SPR-F05`).
 - **Sequencing Rationale:** Both sidecar model loading (`WP-5B-03`) and model tool execution (`WP-5B-04`) depend on handle-based path validation (`FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`), `\\?\`/UNC/ADS rejection, and `Models\` read-only ACL enforcement.
-- **Prerequisites:** `WP-5B-01` audit logging sink.
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01` audit logging sink. *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
 - **Expected Subsystems Affected (Future):** Rust Core `fs/path_guard`, `fs/handle_io`.
 - **Risks & Interactions:** Residual TOCTOU window remains on `llama-server.exe -m <path>` string handoff (mitigated by read-only `Models\` ACLs).
 - **Acceptance Criteria & Tests:** `SEC-TEST-E01`–`E04` (`PLANNED ONLY / NOT EXECUTED`).
@@ -89,7 +89,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-03` — Process Containment, Loopback Network, `Host`/Origin & One-Shot CLI Boundary
 - **Scope & Controls:** `SEC-SC-05`, `SEC-SC-06`, `SEC-SC-07`, `SEC-SC-08`, `SEC-SC-12`, `SEC-SC-13`, `SEC-SC-21-PROPOSED` (`SPR-F03`, partial `SPR-F01`).
 - **Sequencing Rationale:** Establishes Win32 JobObject (`KILL_ON_JOB_CLOSE`), arg-array `Command::new` spawning (never `cmd /c`), `127.0.0.1` loopback bind, `GetExtendedTcpTable` socket-to-PID verification, Layer 1 `Host`-header allowlisting (via sidecar or Rust loopback reverse proxy), restrictive CORS (`--no-cors-credentials`, zero `*`), and non-networked `whisper-cli.exe` stdio/file execution.
-- **Prerequisites:** `WP-5B-01`, `WP-5B-02`; `llama-server.exe` (`b12864`) socket-inheritance & `Host` validation check (`UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`).
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01`, `WP-5B-02`; `llama-server.exe` (`b12864`) socket-inheritance & `Host` validation check (`DEP-5B-02`, `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`). *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
 - **Expected Subsystems Affected (Future):** Rust Core `supervisor/job_object`, `supervisor/spawn`, `network/loopback_guard` (and optional loopback proxy).
 - **Risks & Interactions:** Layer 1 raw `Host` checks do not alone prove browser DNS-rebinding immunity (Layers 2/3 verified with `WP-5B-06`).
 - **Acceptance Criteria & Tests:** `SEC-TEST-C01`–`C05` (`PLANNED ONLY / NOT EXECUTED`).
@@ -99,7 +99,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-04` — Model-Output Isolation, Tool Allowlisting & Destructive OS/FS Authorization Gate
 - **Scope & Controls:** `SEC-SC-16-PROPOSED`, `SEC-SC-17-PROPOSED` (clarifying `SEC-SC-11`, `12`) (`SPR-F01`).
 - **Sequencing Rationale:** Built directly atop `WP-5B-01` (audit log) and `WP-5B-02` (handle-based paths). Treats all model output as untrusted (`0/18` MP-5A-R refusal baseline), enforces strict JSON schema validation (unknown/duplicate keys, bounds, encodings, nested smuggling), and gates destructive operations outside `Models\` with categorized policies and non-model-forged `(task_id, args_hash)` UI confirmation tokens.
-- **Prerequisites:** `WP-5B-01`, `WP-5B-02`.
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01`, `WP-5B-02`. *(Does NOT require `UD-MP4B-003` or `UD-MP4B-002`.)*
 - **Expected Subsystems Affected (Future):** Rust Core `tools/registry`, `tools/schema_validator`, `tools/auth_gate`.
 - **Risks & Interactions:** Must be active before any tool execution or Alternative B drain (`WP-5B-05`) is wired.
 - **Acceptance Criteria & Tests:** `SEC-TEST-A01`–`A05` (`PLANNED ONLY / NOT EXECUTED`).
@@ -109,12 +109,12 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-05` — Alternative B Coordinator Lifecycle, SQLite Checkpoints & `EventRouter` Security
 - **Scope & Controls:** `SEC-SC-14`, `SEC-SC-18-PROPOSED`, `SEC-SC-19-PROPOSED`, `SEC-SC-20-PROPOSED` (reconciling `SEC-SC-01`, `03`, `04`, `13`) (`SPR-F02`).
 - **Sequencing Rationale:** Integrates `WP-5B-01` (key rotation per reload), `WP-5B-03` (verified termination `GetExitCodeProcess != 259`), and `WP-5B-04` (safe tool-transaction drain) into the 12-step Alternative B lifecycle (`UD-MP4B-001`), atomic SQLite WAL checkpoints, and `EventRouter` generation fencing/idempotency/expiry.
-- **Prerequisites:** `WP-5B-01`, `WP-5B-03`, `WP-5B-04`; User decisions `DEC-5B-01` (SQLite checkpoint tier) & `DEC-5B-04` (`EventRouter` queue depth/TTL); `b12864` `/shutdown` capability check.
+- **Prerequisites:** Gate 0 (Global) + `WP-5B-01`, `WP-5B-03`, `WP-5B-04`; User decisions `DEC-5B-01` (SQLite trust-anchor tier) & `DEC-5B-04` (`EventRouter` queue depth/TTL); `b12864` `/shutdown` capability check (`DEP-5B-02`). Lifecycle-dependent acceptance requires Alternative B lifecycle validation (`UD-MP4B-001` — `OUTSTANDING`).
 - **Expected Subsystems Affected (Future):** Rust Core `lifecycle/alt_b_sm`, `storage/sqlite_checkpoint`, `events/event_router`.
-- **Risks & Interactions:** `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`. HDD reload latency (`~10–35s` estimated) requires single-flight locking and responsive cancellation.
+- **Risks & Interactions:** `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`. A counter stored only inside SQLite is rolled back with SQLite, and a DPAPI-protected HMAC key alone does not establish rollback resistance against same-user compromise. HDD reload latency (`~10–35s` estimated) requires single-flight locking and responsive cancellation.
 - **Acceptance Criteria & Tests:** `SEC-TEST-B01`–`B06` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Uncommitted SQLite transactions roll back automatically; worker crash still restores `G+1` Coordinator cleanly; failed restart surfaces recovery banner without losing valid checkpoint.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 + `DEC-5B-01` + `DEC-5B-04`.
+- **Authorization Gate:** Requires Gate 0 (Global) + `DEC-5B-01` + `DEC-5B-04` + Gate 1 + Gate 2.
 
 ### `WP-5B-06` — Tauri v2 IPC, WebView2 CSP, Navigation & Origin Security
 - **Scope & Controls:** `SEC-SC-01`, `SEC-SC-02`, `SEC-SC-09`, `SEC-SC-10`, `SEC-SC-26-PROPOSED` (`SPR-F08`, Layer 2/3 of `SPR-F03`).
@@ -129,12 +129,12 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 ### `WP-5B-07` — Hybrid Cloud Image-Generation Security & Spending Controls
 - **Scope & Controls:** `SEC-SC-24-PROPOSED` (`SPR-F06`, `UD-MP4B-005`, `SEC-002`).
 - **Sequencing Rationale:** Sits last because it depends on `WP-5B-01` (DACLs/redaction), `WP-5B-04` (confirmation-token gate), `WP-5B-05` (SQLite budget ledger), and `WP-5B-06` (UI consent/disclosure modal). Implements user-scoped DPAPI credential storage, EXIF/path stripping, duplicate suppression, and fail-closed budget enforcement. Local diffusion (`stable-diffusion.cpp`) remains out-of-scope for MP-5B.
-- **Prerequisites:** `WP-5B-01`, `WP-5B-04`, `WP-5B-05`, `WP-5B-06`; User decision `DEC-5B-02` (numeric spending caps).
+- **Prerequisites:** `WP-5B-01`, `WP-5B-04`, `WP-5B-05`, `WP-5B-06`; User decision `DEC-5B-02` (spending policy & thresholds). *(Unrelated packages `WP-5B-01`–`06` are NOT blocked by `DEC-5B-02`, while `WP-5B-07` itself remains blocked until `DEC-5B-02` is resolved.)*
 - **Expected Subsystems Affected (Future):** Rust Core `cloud/dpapi_store`, `cloud/image_client`, `cloud/budget_ledger`, UI `SCR-10` / consent modal.
-- **Risks & Interactions:** DPAPI does not stop same-user malware; fail-closed when budget ledger is locked/unreadable.
+- **Risks & Interactions:** Per-operation user approval enforces a local consent boundary, and a SQLite local budget ledger provides accounting and best-effort budget enforcement only—**never a guaranteed hard spending cap while SQLite rollback resistance is unresolved** (restoring an older ledger snapshot resets local counters, and provider billing/reporting delays or timeout uncertainty can exceed local estimates). A hard provider-side cap requires a verified provider-side enforcement mechanism. DPAPI does not stop same-user malware.
 - **Acceptance Criteria & Tests:** `SEC-TEST-F01`–`F04` (`PLANNED ONLY / NOT EXECUTED`).
-- **Rollback / Recovery:** Abort before network I/O on missing confirmation, missing DPAPI key, or budget failure; never fall back silently to unvalidated local FLUX.2.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 + `DEC-5B-02`.
+- **Rollback / Recovery:** Abort before network I/O on missing confirmation, missing DPAPI key, or ledger corruption/unavailability; never fall back silently to unvalidated local FLUX.2.
+- **Authorization Gate:** Requires Gate 0 (Global) + `DEC-5B-02` + Gate 1 + Gate 2.
 
 ---
 

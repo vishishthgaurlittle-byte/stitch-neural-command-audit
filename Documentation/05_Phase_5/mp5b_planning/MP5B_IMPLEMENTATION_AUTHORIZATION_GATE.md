@@ -9,63 +9,80 @@
 
 ## 1. Five-Gate Control Model (`Gate 0` – `Gate 4`)
 
-### Gate 0 — User Authorization
-- **Entry Criteria:**
-  1. Explicit user approval of MP-5B implementation scope and sequenced work packages (`WP-5B-01`–`WP-5B-07`).
-  2. Explicit user resolution of required decisions (`DEC-5B-01` through `DEC-5B-05`, or explicit deferral of `WP-5B-07` if `DEC-5B-02` is deferred).
-  3. Written list of permitted files/subsystems (e.g., `App\src-tauri\`, Rust Core modules, `App\vite.config.ts` dev port) and explicit exclusions (no model binary edits, no firewall/registry changes, no unapproved local diffusion runtime).
-  4. Defined stop conditions (e.g., halt immediately on unverified `b12864` capability blocker or unexpected host/filesystem fault).
+### Gate 0 — Global Implementation Authorization
+- **Entry Criteria (Category 1 — Required Before ANY MP-5B Implementation):**
+  1. Explicit user approval of the MP-5B implementation scope.
+  2. Approved work-package scope and explicit exclusions.
+  3. Approved threat model and authorization boundaries (`TB-1`–`TB-6`).
+  4. Approved implementation order (`WP-5B-01` -> `07`).
+  5. Defined rollback and recovery expectations.
+  6. Explicit approval of the files and subsystems permitted to change (e.g., `App\src-tauri\`, Rust Core modules, `App\vite.config.ts`).
+- **Rule:** Gate 0 does **not** automatically resolve unrelated user decisions (`UD-MP4B-002`, `UD-MP4B-003`), nor does approving one package authorize a blocked package whose Category 2 prerequisites are unresolved.
 - **Current Status:** **`NOT PASSED — AWAITING EXPLICIT USER AUTHORIZATION`**
 
 ### Gate 1 — Architecture & Dependency Readiness
 - **Entry Criteria:**
   1. `App\src-tauri` scaffold design and Rust Core module contracts reviewed.
-  2. Technical dependencies `DEP-5B-01`–`DEP-5B-05` either verified in a controlled, user-authorized probe or explicitly mitigated (e.g., Rust loopback reverse proxy if `b12864` lacks strict `Host` validation).
-  3. Threat model, trust boundaries (`TB-1`–`TB-6`), and `DOC-MAINT-01` wording reconciliation approved.
+  2. Package-specific technical dependencies (`DEP-5B-01`–`DEP-5B-05`) verified via authorized probe or explicitly mitigated.
+  3. Package-specific user decisions (`DEC-5B-01`–`DEC-5B-05`) resolved for the target work package(s).
+  4. `DOC-MAINT-01` (`T-06` shorthand cleanup) scheduled/approved.
 - **Current Status:** **`NOT PASSED — BLOCKED BY GATE 0 & UNVERIFIED DEPENDENCIES`**
 
 ### Gate 2 — Controlled Implementation Readiness
 - **Entry Criteria:**
-  1. Work-package sequence (`WP-5B-01` -> `07`) and per-package authorization confirmed.
+  1. Per-package prerequisite checklist verified complete before that package starts.
   2. `i3-6100T` / `16 GB` RAM / HDD performance & bounded-queue constraints reviewed.
   3. Backup, rollback, and recovery procedures defined for SQLite, `App\`, and `%LOCALAPPDATA%\KAATYA\`.
-  4. Zero unresolved critical dependencies silently carried forward.
+  4. Zero unresolved critical dependencies silently carried forward for the authorized package.
 - **Current Status:** **`NOT PASSED — BLOCKED BY GATE 1`**
 
 ### Gate 3 — Verification Readiness & Controlled Execution
 - **Entry Criteria:**
-  1. All `35` future tests (`SEC-TEST-A01`–`H03`) mapped to implemented code and isolated test fixtures.
+  1. Future tests (`SEC-TEST-A01`–`H03`) mapped to implemented code and isolated test fixtures.
   2. Negative tests, fault-injection tests, and crash/recovery tests executed **only after explicit authorization**.
-  3. Raw logs, `icacls` outputs, HTTP/DevTools captures, and process-table evidence archived; zero tests claimed as passed prior to execution.
+  3. Raw logs, `icacls` outputs, HTTP/DevTools captures, and process-table evidence archived; zero tests claimed passed prior to execution.
 - **Current Status:** **`NOT PASSED — PLANNED ONLY / NOT EXECUTED`**
 
 ### Gate 4 — Final Acceptance
 - **Entry Criteria:**
   1. Independent review of Gate 3 empirical verification evidence.
-  2. Full disclosure of residual risks (e.g., best-effort cleanup on SSD/NTFS, `ANTI-ROLLBACK` threat-class scope, `llama-server.exe -m <path>` handoff window, DPAPI same-user boundary).
-  3. Explicit list of any failed, waived, or deferred controls.
+  2. Full disclosure of residual risks (best-effort cleanup on SSD/NTFS, `ANTI-ROLLBACK` threat-class scope, best-effort cloud ledger vs. hard provider cap, `llama-server.exe -m <path>` handoff window, DPAPI same-user boundary).
+  3. Explicit list of failed, waived, or deferred controls.
   4. Explicit user sign-off accepting the resulting MP-5B implementation stage.
 - **Current Status:** **`NOT PASSED — NOT STARTED`**
 
 ---
 
-## 2. Explicit Scope Exclusions & Stop Conditions
-- **Excluded Unless Separately Authorized:** Installing `stable-diffusion.cpp` or running local FLUX.2 (`UD-MP4B-005`), modifying `Models\` GGUF files, altering Windows Defender/firewall/registry/services, selecting a final Coordinator model (`UD-MP4B-003`), or approving a numeric memory reserve (`UD-MP4B-002`).
-- **Mandatory Stop Conditions:** Stop and report immediately if: (a) any Win32 security primitive fails verification, (b) `llama-server.exe` behavior conflicts with loopback/key-file assumptions, (c) a test causes unexpected host side effects, or (d) scope requires touching files outside Gate 0 permissions.
+## 2. Per-Package Prerequisite Checklist
+
+| Work Package | Global Gate 0 Req? | Package-Specific Decisions / Dependencies Required | Blocked If Unresolved? |
+|---|---|---|---|
+| `WP-5B-01` | **Yes** | `DEC-5B-03` (log retention/quota), `DEC-5B-05` (DACL policy), `DEP-5B-02` (`b12864` key-read timing), `DEP-5B-03` | Yes (blocks `WP-5B-01` only) |
+| `WP-5B-02` | **Yes** | `WP-5B-01` audit sink, `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`) | Yes (blocks `WP-5B-02` only) |
+| `WP-5B-03` | **Yes** | `WP-5B-01`, `WP-5B-02`, `DEP-5B-02` (socket/`Host`), `DEP-5B-03` (JobObject/`GetExtendedTcpTable`) | Yes (blocks `WP-5B-03` only) |
+| `WP-5B-04` | **Yes** | `WP-5B-01`, `WP-5B-02` | Yes (blocks `WP-5B-04` only) |
+| `WP-5B-05` | **Yes** | `WP-5B-01`, `03`, `04`, `DEC-5B-01` (SQLite trust anchor), `DEC-5B-04` (queue depth/TTL), `DEP-5B-02` (`/shutdown`), Alt B validation | Yes (blocks `WP-5B-05` only) |
+| `WP-5B-06` | **Yes** | `WP-5B-01`–`05`, `DEP-5B-01` (`App\src-tauri`), `DEP-5B-05` (`vite.config.ts` dev port) | Yes (blocks `WP-5B-06` only) |
+| `WP-5B-07` | **Yes** | `WP-5B-01`, `04`, `05`, `06`, `DEC-5B-02` (cloud spending policy & thresholds) | Yes (blocks `WP-5B-07` only; does **not** block `WP-5B-01`–`06`) |
 
 ---
 
-## 3. Future User Sign-Off Template (`UNFILLED — FOR FUTURE USE ONLY`)
+## 3. Future Authorization Record Template (`UNFILLED — NOT AUTHORIZED`)
 
 ```text
-KAATYA MP-5B AUTHORIZATION SIGN-OFF (NOT SIGNED)
-- Gate Authorized: [ ] Gate 0  [ ] Gate 1  [ ] Gate 2  [ ] Gate 3  [ ] Gate 4
-- Approved Work Packages: [ ] WP-5B-01  [ ] WP-5B-02  [ ] WP-5B-03  [ ] WP-5B-04  [ ] WP-5B-05  [ ] WP-5B-06  [ ] WP-5B-07
-- Resolved User Decisions:
-  - DEC-5B-01 (SQLite tier): ______________________
-  - DEC-5B-02 (Cloud spending caps): ______________
-  - DEC-5B-03 (Log retention/quota): ______________
-  - DEC-5B-04 (EventRouter depth/TTL): ____________
-  - DEC-5B-05 (DACL SYSTEM/Admin / Model / RAM): __
-- User Signature / Timestamp: _____________________
+KAATYA MP-5B FUTURE AUTHORIZATION RECORD (NOT SIGNED / NOT AUTHORIZED)
+- Work-Package ID(s): [ ] WP-5B-01 [ ] WP-5B-02 [ ] WP-5B-03 [ ] WP-5B-04 [ ] WP-5B-05 [ ] WP-5B-06 [ ] WP-5B-07
+- Approved Scope: _______________________________________________________________
+- Permitted Files & Subsystems: _________________________________________________
+- Explicit Exclusions: __________________________________________________________
+- Required User Decisions Already Resolved:
+  - DEC-5B-01 (SQLite trust-anchor tier): _______________________________________
+  - DEC-5B-02 (Cloud spending policy/thresholds): _______________________________
+  - DEC-5B-03 (Log retention/rotation/quota): ___________________________________
+  - DEC-5B-04 (EventRouter depth/TTL): __________________________________________
+  - DEC-5B-05 (DACL access & recovery policy): __________________________________
+- Deferred Decisions & Impact (UD-MP4B-001/002/003/005): ________________________
+- Verification Requirements (SEC-TEST-*): _______________________________________
+- Rollback & Recovery Plan: _____________________________________________________
+- User Approval Status & Date: NOT APPROVED / UNFILLED
 ```
