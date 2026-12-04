@@ -1,10 +1,10 @@
-# WP-5B-01: FINAL USER DECISION BRIEF — LOGGING POLICY (`DEC-5B-03`) & WINDOWS DACL (`DEC-5B-05`)
+# WP-5B-01: RECORDED USER DECISIONS & REMAINING AUDIT-RESERVE POLICY — LOGGING (`DEC-5B-03`, `DEC-5B-06`) & WINDOWS DACL (`DEC-5B-05`)
 
 - **Document ID:** `P5-GATE0-BRIEF-001`
 - **Project:** KAATYA / AI Command Centre
 - **Workspace:** `A:\MASTER AI`
 - **Date:** `2026-12-04`
-- **Baseline Commit:** `e9079ed24a53446cabe43f6692d2420cd489a23c` (`main`)
+- **Baseline Commit:** `597c42364bf1f0e1ee5d7bd687773594a6882c40` (`main`)
 - **Governance Status:**
   - `DEC-5B-03`: **`APPROVED — USER CONFIRMED`** (`90 days`, `25 MiB` max file, `500 MiB` total = `400 MiB` operational + `100 MiB` security audit reserve; design-only)
   - `DEC-5B-05`: **`APPROVED — USER CONFIRMED: Option C`** (Current KAATYA user + `SYSTEM` + `Administrators`, protected DACL; design-only)
@@ -16,10 +16,10 @@
 
 ## 1. Purpose & Independence Boundary
 
-This brief provides the verified technical trade-offs needed for you to decide **`DEC-5B-03`** and **`DEC-5B-05`**, which are the two open user decisions blocking final `WP-5B-01` (Secrets, DACLs & Unified Redacted Logging) configuration.
+This brief records the verified technical trade-offs and approved design selections for **`DEC-5B-03`** (`APPROVED — USER CONFIRMED`) and **`DEC-5B-05`** (`APPROVED — USER CONFIRMED: Option C`), together with the remaining pending decision **`DEC-5B-06`** (`100 MiB` security audit-reserve exhaustion policy) for `WP-5B-01` (Secrets, DACLs & Unified Redacted Logging).
 
-- **Independent of Model & Memory Choices:** Both decisions are completely independent of `UD-MP4B-003` (Coordinator model selection) and `UD-MP4B-002` (numeric memory reserve).
-- **No Authorization Implied:** Selecting values for `DEC-5B-03` and `DEC-5B-05` does **not** authorize `WP-5B-01` implementation or pass Gate 0; Gate 0 authorization remains a separate explicit step.
+- **Independent of Model & Memory Choices:** `DEC-5B-03`, `DEC-5B-05`, and `DEC-5B-06` are completely independent of `UD-MP4B-003` (Coordinator model selection) and `UD-MP4B-002` (numeric memory reserve).
+- **No Authorization Implied:** Recording `DEC-5B-03` and `DEC-5B-05` (`Option C`) as design decisions does **not** authorize `WP-5B-01` implementation or pass Gate 0; Gate 0 authorization remains a separate explicit step.
 
 ---
 
@@ -32,9 +32,13 @@ This brief provides the verified technical trade-offs needed for you to decide *
 4. **Rotation behavior at individual file limit (Intended Requirement — `UNVERIFIED`):** The intended implementation requirement is to close the active file, perform an atomic/safe rename with sequence/timestamp, and open a fresh active file under the same protected DACL (`SEC-SC-25-PROPOSED`). **Atomic rotation on Windows is an intended implementation requirement, not an already-verified guarantee.** Future validation must test Windows open-handle locking, concurrent writers, captured sidecar `stdout`/`stderr` streams, antivirus/filesystem-filter interference, and recovery after an interrupted rotation (`NOT TESTED`).
 5. **Behavior when allocations or total quota are reached:**
    - **Operational diagnostic logs vs. security audit events:** Operational diagnostic logs capture verbose runtime/sidecar troubleshooting traces; security audit events (`SCR-11`) record security-relevant accountability metadata (auth failures, blocked tool calls, ACL errors, lifecycle transitions, cloud approvals/denials).
-   - **When operational logs reach their allocation:** Oldest operational files are rotated/purged first to stay within operational limits.
-   - **When security audit events reach their allocation:** Without a separate cap or overflow policy, audit logging must either rotate oldest audit records (losing older security history), block/drop lower-priority operational logs to reclaim space, or surface an in-memory critical security alert (`SCR-11`).
-   - **When both categories together approach or exceed the total directory quota:** **Audit events cannot always be preserved within a shared total quota without a defined allocation, reserved capacity, or category-specific retention rule.** Deleting old logs is not always safe because it can erase earlier forensic/audit evidence. How the total quota is partitioned between operational logs and security audit events (e.g., dedicated audit-log quota, reserved capacity, or overflow priority) remains an **unresolved design dependency** (`UNRESOLVED DESIGN DEPENDENCY — NO VALUE CHOSEN HERE`).
+   - **When operational logs reach their `400 MiB` allocation:** Oldest operational files may rotate or discard their oldest eligible records within the `400 MiB` allocation, subject to the approved `90-day` retention policy.
+   - **Approved quota split (`DEC-5B-03`):**
+     - `400 MiB` ordinary operational log allocation.
+     - `100 MiB` reserved security audit log allocation.
+     - `500 MiB` combined directory quota (`400 MiB + 100 MiB = 500 MiB`).
+     - This allocation is **user-approved, design-only, and not implemented or tested**.
+   - **When the `100 MiB` security audit reserve becomes full:** The behavior when the `100 MiB` security audit reserve becomes full remains **`DEC-5B-06` (`RECOMMENDED POLICY — PENDING USER APPROVAL`)**, detailed in Section 2.4. Deleting old security audit records is not always safe because it can erase earlier forensic/audit evidence.
    - **Disk-full / unwritable fallback:** Surface in-memory critical security alerts rather than crashing or spilling unredacted data to `%TEMP%`.
 6. **Crash and power-loss durability (`UNVERIFIED`):**
    - Distinguish four distinct durability stages: (a) data accepted by the application logger in user-space memory, (b) data written to OS filesystem/page buffers, (c) data explicitly flushed toward the storage device (`FlushFileBuffers` / `sync_all`), and (d) data actually recoverable after abnormal termination or power loss.
@@ -49,7 +53,7 @@ This brief provides the verified technical trade-offs needed for you to decide *
 | **Troubleshooting Usefulness** | Limited; multi-day issues or repeated Alt B restarts may rotate out quickly | Good balance for multi-day troubleshooting and Phase 6 integration debugging | Best for long-running Phase 6 diagnostics and intermittent HDD/sidecar faults |
 | **Privacy & Exposure Considerations** | Lowest residual prompt/metadata history on disk | Moderate history; relies strictly on `SEC-SC-25-PROPOSED` redaction & DACLs | Largest history on disk; any pre-redaction native DLL crash dump or unredacted debug field persists longer |
 | **Risks of Excessive Growth** | Very low; rotates aggressively | Low if quota enforced across both Rust & sidecar streams | Higher if verbose sidecar `stdout`/`stderr` floods rotation |
-| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs; audit preservation depends on unresolved category-allocation rule | Rarely hits quota unless verbose sidecar tracing is enabled |
+| **Quota Exhaustion Behavior** | Drops oldest operational files rapidly; may lose older non-critical traces | Purges oldest operational logs within `400 MiB`; `100 MiB` security audit-reserve exhaustion behavior governed by `DEC-5B-06` (`PENDING USER APPROVAL`) | Rarely hits quota unless verbose sidecar tracing is enabled |
 
 ### 2.3 Recorded User Decision (`DEC-5B-03` — `APPROVED — USER CONFIRMED`, Design-Only)
 
@@ -84,7 +88,7 @@ Regardless of whether you choose A, B, or C, the documented architecture require
 - **Owner SID:** Current interactive application user SID.
 - **Inheritance Disabled:** `PROTECTED_DACL_SECURITY_INFORMATION` (`SE_DACL_PROTECTED`) so parent folder ACEs cannot inherit.
 - **Explicit ACEs Only & Broad-Access Prohibition:** **Zero** ACEs for `Users`, `Everyone`, `Authenticated Users`, `ALL APPLICATION PACKAGES`, or `Guests`.
-- **Optional Access Not Silently Added:** `SYSTEM` and `Administrators` are **never** silently added unless you explicitly select Option B or Option C below.
+- **Optional Access Not Silently Added:** `SYSTEM` and `Administrators` are **never** silently added unless explicitly approved (`Option C` is approved under `DEC-5B-05`).
 
 ### 3.2 Comparison of Options A, B, and C
 
