@@ -9,7 +9,8 @@
   - MP-5B Planning Closeout: `ac477b0156a5c24366342785d75333c6de2ef35f` (`CLOSED — USER ACCEPTED`)
   - Gate 1 Validation-Only Authorization Baseline: `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`
   - Gate 1 Evidence Baseline: `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)
-  - Prior Gate 0/Gate 2 Documentation Revision: `5c341f9605c1a4bda48027849ff756dca2678ef7`
+  - Prior Gate 0/Gate 2 Documentation Revision: `c9a5c41b38fb591568c5f3fd77fed2f717b6b3c8`
+  - Authoritative Gate Order Reference: `PHASE_5_AUTHORITATIVE_GATE_ORDER_AND_AUTHORIZATION_MATRIX.md` (`P5-MP5B-PLAN-004`)
 - **Gate 0 Status:** **`NOT PASSED`** *(Awaiting explicit user implementation authorization and open Gate 0/Gate 2 prerequisites)*
 - **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*
 - **Gate 2 Status:** **`NOT PASSED`**
@@ -54,7 +55,7 @@
 | **Partially Validated Dependencies** | `DEP-5B-02` (`--api-key-file` `READ_ONCE_AT_STARTUP` passed in router mode `b12864`; `Host`, socket inheritance, `/shutdown` `UNVERIFIED`); `DEP-5B-03` (`dacl_option_c`, `MoveFileExW`, `FlushFileBuffers` API-level passed; `JobObject`, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, AV interference `UNVERIFIED`) |
 | **Unverified / Blocked / Out-of-Scope Dependencies** | `DEP-5B-01` (`BLOCKED`/`UNVERIFIED`: `App\src-tauri` absent); `DEP-5B-04` (`UNVERIFIED`: TPM monotonic-counter); `DEP-5B-05` (`UNVERIFIED`: Vite dev port); `DEP-5B-06` (`OUT OF SCOPE`: local FLUX.2 runtime) |
 | **Work Authorized / Not Authorized** | **Authorized:** None for implementation (Gate 1 validation-only authorization `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f` is `CLOSED — ACCEPTED WITH OBSERVATION`). **Not Authorized:** `WP-5B-01` through `WP-5B-07` (`NOT AUTHORIZED`). |
-| **Gate 2 Review Requirements** | Incorporate all 5 `OBS-G1-01` ACE-header hardening criteria into `WP-5B-01`, obtain separate explicit `WP-5B-01` implementation authorization, and pass `SEC-TEST-D01`–`D05` / `G01`–`G03` (`GATE_2_REVIEW_CHECKLIST.md`). |
+| **Gate 2 Review Requirements** | Controlled Implementation Readiness (pre-implementation): confirm `WP-5B-01` prerequisites, `OBS-G1-01` 5-pt ACE-header criteria, `i3-6100T`/HDD constraints, and rollback/recovery plan after Gate 0 passes (`GATE_2_REVIEW_CHECKLIST.md`). *(Runtime tests `SEC-TEST-D01`–`D05`/`G01`–`G03` belong to Gate 3 after scoped `WP-5B-01` impl auth.)* |
 
 ---
 
@@ -63,7 +64,7 @@
 - **Implementation Status:** **No implementation authorization has been issued.** All `26` controls (`SEC-SC-01`–`SEC-SC-15`, `SEC-SC-16-PROPOSED`–`26-PROPOSED`) remain `NOT IMPLEMENTED / NOT TESTED`, and all `35` future security tests remain `PLANNED ONLY / NOT EXECUTED`.
 - **Exact Authorization Required Before Any Work Package Starts:**
   1. Explicit user sign-off on Gate 0 Category 1 Global Authorization (approved scope, threat model `TB-1`–`TB-6`, implementation order, rollback/recovery expectations, permitted files/subsystems, and explicit exclusions).
-  2. Gate 2 review pass (`NOT PASSED`) for `WP-5B-01` (`OBS-G1-01` addressed in `WP-5B-01` acceptance criteria + `SEC-TEST-D01`–`D05`/`G01`–`G03` runtime acceptance).
+  2. Gate 2 controlled implementation readiness pass (`NOT PASSED`) for `WP-5B-01` (`OBS-G1-01` 5-pt ACE criteria in spec, `i3-6100T`/HDD constraints, rollback/recovery plan), followed by separate explicit `WP-5B-01` implementation authorization and Gate 3 runtime verification (`SEC-TEST-D01`–`D05`/`G01`–`G03`).
   3. Explicit resolution of package-specific `DEC-5B-*` decisions and `UNVERIFIED` dependencies for any downstream package (`WP-5B-02`–`07`).
   4. Explicit per-package scope: **authorizing one work package (e.g., `WP-5B-01`) must never be interpreted as blanket permission for unrelated work packages, model selection, memory-reserve approval, or unapproved local diffusion work.**
 

@@ -4,7 +4,7 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `28c00e5d8d10a44eeadc2e3288009f6261fa538a`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `c9a5c41b38fb591568c5f3fd77fed2f717b6b3c8`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*  
 **Gate 2 Status:** **`NOT PASSED`**  
@@ -34,7 +34,7 @@ All seven MP-5B work packages remain **`NOT AUTHORIZED`**:
 
 | Work Package | Authoritative Scope | Authorization Status | Dependencies & Decisions Blocking Readiness |
 |---|---|---|---|
-| `WP-5B-01` | **Secrets, DACL, and Logging** (`SEC-SC-03`, `04`, `15`, `22-PROPOSED`, `25-PROPOSED`) | `NOT AUTHORIZED` | Design-policy approved (`DEC-5B-03`, `DEC-5B-05` Opt C, `DEC-5B-06` 6-point policy, `G2-DEC-01`–`07` `USER APPROVED — DESIGN POLICY ONLY`) + Gate 1 `WP-5B-01` bounded subtests closed with `OBS-G1-01`; **blocked** by `OBS-G1-01` production `ACE_HEADER` hardening requirement in acceptance criteria, Gate 0/Gate 2 review pass (`NOT PASSED`), and separate explicit user implementation authorization |
+| `WP-5B-01` | **Secrets, DACL, and Logging** (`SEC-SC-03`, `04`, `15`, `22-PROPOSED`, `25-PROPOSED`) | `NOT AUTHORIZED` | Design-policy approved (`DEC-5B-03`, `DEC-5B-05` Opt C, `DEC-5B-06` 6-point policy, `G2-DEC-01`–`07` `USER APPROVED — DESIGN POLICY ONLY`) + Gate 1 `WP-5B-01` bounded subtests closed with `OBS-G1-01`; **ready to begin only after** Gate 0 passes (`NOT PASSED`), Gate 2 controlled implementation readiness passes (`NOT PASSED`; `OBS-G1-01` 5-pt ACE criteria & rollback/recovery plan), and separate explicit `WP-5B-01` implementation authorization is granted *(runtime tests `SEC-TEST-D01`–`D05`/`G01`–`G03` belong to Gate 3)* |
 | `WP-5B-02` | **Handle and Filesystem** (`SEC-SC-11`, `23-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01` prerequisite and `UNVERIFIED` `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`) |
 | `WP-5B-03` | **Process, Loopback, and CLI** (`SEC-SC-05`–`08`, `12`, `13`, `21-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01`/`02` prerequisites, `UNVERIFIED` `DEP-5B-02` (socket inheritance, `Host` validation), and `UNVERIFIED` `DEP-5B-03` (`JobObject`, `GetExtendedTcpTable`) *(`G2-DEC-02` Class M classification approved design-only)* |
 | `WP-5B-04` | **Model Isolation and Tool Authorization** (`SEC-SC-16-PROPOSED`, `17-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01`/`02` prerequisites and explicit implementation authorization *(`G2-DEC-02` Class M tool-call audit classification approved design-only)* |

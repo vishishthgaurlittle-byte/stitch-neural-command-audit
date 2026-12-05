@@ -20,7 +20,8 @@ This master audit reconciles all Phase 5 Gate 0, Gate 1, and Gate 2 documentatio
   - Corrected `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` technical specifications and consolidated acceptance sheet in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`.
   - Synchronized `G2-DEC-01` through `G2-DEC-07` (`USER APPROVED — DESIGN POLICY ONLY`) across all Gate 0 and Gate 2 registers, matrices, and audit reports.
   - Incorporated all 5 `OBS-G1-01` production ACE-parser hardening requirements into `WP-5B-01` future acceptance criteria.
-  - Applied explicit Part F2 evidence classifications (`PASS — evidence exists and was reviewed`, `PASS WITH OBSERVATION`, `FAIL`, `BLOCKED`, `NOT RUN`, `USER APPROVAL REQUIRED`) to `GATE_2_REVIEW_CHECKLIST.md`.
+  - Resolved the circular Gate 0 / Gate 2 dependency in `PHASE_5_AUTHORITATIVE_GATE_ORDER_AND_AUTHORIZATION_MATRIX.md` (`P5-MP5B-PLAN-004`): Gate 2 is **Controlled Implementation Readiness** (pre-implementation), while `WP-5B-01` runtime tests (`SEC-TEST-D01`–`D05`, `G01`–`G03`) belong to **Gate 3**.
+  - Applied explicit Part F2 status tags to `GATE_2_REVIEW_CHECKLIST.md`.
 - **What Cannot Be Closed by Documentation Alone (Explicit Blockers):**
   - User approval of `DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`, and later selections (`UD-MP4B-002` numeric memory reserve, `UD-MP4B-003` final Coordinator model).
   - Actual technical validation of `DEP-5B-01`–`05` unverified subcomponents and `UD-MP4B-001` Alternative B lifecycle validation.
@@ -35,7 +36,7 @@ This master audit reconciles all Phase 5 Gate 0, Gate 1, and Gate 2 documentatio
 | **MP-5B Planning** | `CLOSED — USER ACCEPTED` | `ac477b0156a5c24366342785d75333c6de2ef35f` | Already closed |
 | **Gate 0** | **`NOT PASSED`** | Open `DEC-5B-01`, `02`, `04`; unverified `DEP-5B-01`–`05`; no global impl auth | User decisions on `DEC-5B-01`/`02`/`04` (per WP) + explicit Category 1 Global Implementation Authorization |
 | **Gate 1** | **`CLOSED — ACCEPTED WITH OBSERVATION`** | `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`OBS-G1-01`) | Closed; do not reopen for `OBS-G1-01` |
-| **Gate 2** | **`NOT PASSED`** | `G2-DEC-01`–`07` design-policy approved, but `WP-5B-01` not implemented/tested and impl not authorized | Separate explicit `WP-5B-01` implementation authorization, `OBS-G1-01` in `WP-5B-01` implementation/tests, and `SEC-TEST-D01`–`D05` / `G01`–`G03` pass |
+| **Gate 2** | **`NOT PASSED`** | Gate 0 `NOT PASSED`; `WP-5B-01` controlled implementation readiness (Gate 2) not yet reviewed/passed | Gate 0 passed + `WP-5B-01` Gate 2 pre-implementation readiness confirmed (rollback/recovery, `i3-6100T`/HDD constraints, `OBS-G1-01` in spec). *(Runtime tests `SEC-TEST-D01`–`D05`/`G01`–`G03` are Gate 3, after scoped `WP-5B-01` impl auth.)* |
 
 ---
 
@@ -81,6 +82,7 @@ Any future `WP-5B-01` production Win32/Rust ACE parser must satisfy all five cri
 
 ## 6. Shortest Legitimate Route to Closing Gate 0 & Gate 2
 
-1. **User Action (Single Response):** Approve/select `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` using `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md` Sec 6, and issue explicit scoped authorization for `WP-5B-01` implementation (or bounded `DEP-5B-02`/`03` probes for `WP-5B-02`/`03` first to minimize rework).
-2. **Scoped Implementation & Tests:** Execute `WP-5B-01` (with `OBS-G1-01` ACE validation) and pass `SEC-TEST-D01`–`D05`, `G01`–`G03` -> satisfies Gate 2 `WP-5B-01` runtime acceptance.
-3. **Downstream Dependency Probes & WPs:** Follow `PHASE_5_MASTER_DEPENDENCY_AND_VALIDATION_SEQUENCE.md` (`WP-5B-02` -> `03` -> `04` -> `05` -> `06` -> `07`).
+1. **User Action (Single Response):** Approve/select `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` using `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md` Sec 6 (or explicitly exclude `WP-5B-05`/`07`), and grant Category 1 Global Implementation Authorization -> **Gate 0 passes**.
+2. **Gate 2 Pre-Implementation Readiness:** Confirm `WP-5B-01` controlled implementation readiness (`P5-MP5B-PLAN-004`: policies, `OBS-G1-01` criteria, `i3-6100T`/HDD constraints, rollback/recovery) -> **Gate 2 passes**.
+3. **Scoped Implementation & Gate 3/4:** User grants separate explicit `WP-5B-01` implementation authorization -> implement `WP-5B-01` -> **Gate 3** runs `SEC-TEST-D01`–`D05`, `G01`–`G03` -> **Gate 4** acceptance.
+4. **Downstream Dependency Probes & WPs:** Follow `PHASE_5_MASTER_DEPENDENCY_AND_VALIDATION_SEQUENCE.md` (`WP-5B-02` -> `03` -> `04` -> `05` -> `06` -> `07`).
