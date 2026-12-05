@@ -4,7 +4,7 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `c1b0196ef857f4531aa36069f0388143b9e26c44`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `4b84419f5efd40565559ae68874fec142dd84b69`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*  
 **Gate 2 Status:** **`NOT PASSED`**  
@@ -46,7 +46,7 @@ All seven MP-5B work packages remain **`NOT AUTHORIZED`**:
 
 ## 3. Summary of Active Gate 2 Blockers & Resolution Requirements
 
-1. **Unresolved Gate 2 Decisions (`G2-DEC-02` through `G2-DEC-07` — `PENDING USER APPROVAL`):** (`G2-DEC-01` `75%`/`90%` thresholds are now `USER APPROVED — DESIGN POLICY ONLY`.) Remaining unresolved items: Class M / Class O boundary (including pure local chat), logger failure detection/fallback/alerts, recovery trigger & hysteresis (`95 MiB` recommended default — `PENDING USER APPROVAL`), emergency buffer (`64–128` entries recommended default — `PENDING USER APPROVAL`) & concurrent-write handling, operational `400 MiB` quota-overflow behavior preserving `90-day` retention (`G2-DEC-06`), and `> 90-day` security audit purge policy (`G2-DEC-07`). **Resolution:** Explicit user decisions on `G2-DEC-02`–`07`.
+1. **Unresolved Gate 2 Decisions (`G2-DEC-02` through `G2-DEC-07` — `PENDING USER APPROVAL`):** (`G2-DEC-01` `75%`/`90%` thresholds are now `USER APPROVED — DESIGN POLICY ONLY`.) Remaining unresolved items: Class M / Class O boundary (including pure local chat as proposed Class O), logger failure detection/no-`%TEMP%`-fallback/`SCR-11` + Top Bar alerts, event-triggered recovery & `< 95 MiB` hysteresis (`PENDING USER APPROVAL`), `64`-entry redacted emergency buffer (`PENDING USER APPROVAL`) with retain-existing + bounded overflow indicator & serialized writer, operational `400 MiB` quota-overflow behavior preserving `90-day` retention with alert/throttle & archive-before-removal (`G2-DEC-06`), and `> 90-day` security audit purge policy requiring explicit per-purge user approval (`G2-DEC-07`). **Resolution:** Explicit user decisions on `G2-DEC-02`–`07`.
 2. **Partial Dependency Coverage:** `DEP-5B-02` and `DEP-5B-03` have `UNVERIFIED` subcomponents required by `WP-5B-02`, `WP-5B-03`, and `WP-5B-05`; `DEP-5B-01`, `DEP-5B-04`, and `DEP-5B-05` remain `UNVERIFIED`. **Resolution:** Bounded authorized validation per target work package or explicit scope exclusion.
 3. **Production Hardening Requirement (`OBS-G1-01`):** Any future production ACE parser in `WP-5B-01` must validate `ACE_HEADER.AceType` and `ACE_HEADER.AceSize` before casting to a specific ACE structure. **Resolution:** Incorporate into `WP-5B-01` acceptance criteria.
 4. **No Implementation Authorization:** Gate 0 and Gate 2 remain `NOT PASSED`. **Resolution:** Even after Gate 2 passes, a separate, explicit user authorization naming exact permitted paths and scope is required before implementing `WP-5B-01` or any other work package.

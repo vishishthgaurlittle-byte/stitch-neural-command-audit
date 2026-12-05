@@ -4,7 +4,7 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `c1b0196ef857f4531aa36069f0388143b9e26c44`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `4b84419f5efd40565559ae68874fec142dd84b69`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
 **Gate 2 Status:** **`NOT PASSED`** *(Remaining Gate 2 decisions `G2-DEC-02`–`07` are `PENDING USER APPROVAL`)*  
@@ -69,19 +69,29 @@ Do **not** reopen or ask the user to reapprove these settled decisions:
 ### `G2-DEC-05` — Emergency Audit Buffer and Concurrent-Write Handling
 - **Status:** **`PENDING USER APPROVAL`** *(Affected WPs: `WP-5B-01`)*
 - **Exact Unresolved Question:** How should concurrent audit writers be serialized, and what exact capacity and exhaustion behavior should govern the bounded in-memory emergency buffer for failure diagnostics while disk logging is unavailable?
-- **Recommended Default & Safety Implications:** Use a single-writer serialized Rust channel/mutex owning the active `audit.log` handle (`FILE_SHARE_READ | FILE_SHARE_DELETE` to avoid `ERROR_SHARING_VIOLATION` `32` during `MoveFileExW` rotation), plus a bounded **`64–128` entry** (**recommended default only, `PENDING USER APPROVAL`**) in-memory ring buffer of redacted audit structs (`AuditReserveExhausted` / `LoggerFailed` metadata for `SCR-11` display only; never bypasses Class M blocking or persists unredacted secrets). *Safety implication:* Eliminates concurrent-writer rotation races while preserving recent failure diagnostics without leaking secrets or weakening Class M blocking.
+- **Recommended Default & Safety Implications (`PENDING USER APPROVAL`):**
+  - Use a single-writer serialized Rust channel/mutex owning the active `audit.log` handle (`FILE_SHARE_READ | FILE_SHARE_DELETE` to avoid `ERROR_SHARING_VIOLATION` `32` during `MoveFileExW` rotation).
+  - Maintain a bounded **`64`-entry maximum** in-memory emergency buffer holding **redacted diagnostic metadata only** (`AuditReserveExhausted` / `LoggerFailed` context for `SCR-11` display); never treat this buffer as a replacement for durable security audit records.
+  - On capacity exhaustion, **retain existing entries**, increment a **bounded overflow indicator**, and **keep Class M actions blocked** while durable audit recording is unavailable.
+  - Enforce **no unbounded memory growth**.
+  - *Safety implication:* Eliminates concurrent-writer rotation races and bounds RAM usage while preserving initial failure diagnostics without leaking secrets or weakening Class M fail-closed blocking.
 - **Alternatives & Trade-Offs:**
-  - *Alternative A:* Choose a specific fixed capacity (e.g., `64` or `128` entries) or a larger/smaller ring.
-  - *Alternative B:* No in-memory ring buffer (status flags only — minimal RAM, less diagnostic context in `SCR-11`).
+  - *Alternative A:* Larger fixed entry capacity (e.g., `128` entries) or overwrite-oldest ring behavior (increases RAM or loses earliest failure trigger).
+  - *Alternative B:* No in-memory emergency buffer (status flags only — minimal RAM, less diagnostic context in `SCR-11`).
 - **Dependencies on `DEC-5B-06` & Approved Policies:** Supports `DEC-5B-06` Safeguards 2–5 and `DEP-5B-03` `MoveFileExW` sharing behavior observed in Gate 1.
 
 ### `G2-DEC-06` — Operational Log Quota Overflow Behavior (Preserving `400 MiB` Quota & `90-Day` Retention)
 - **Status:** **`PENDING USER APPROVAL`** *(Affected WPs: `WP-5B-01`)*
-- **Exact Unresolved Question:** What should happen when the **`400 MiB` operational log allocation** fills while operational records are still younger than **`90 days`** (without deleting `< 90-day` records merely because `400 MiB` is reached), and how is `> 90-day` eligibility kept distinct from `100 MiB` security audit reserve rules? *(The `90-day` retention period under `DEC-5B-03` is already approved and is NOT reopened.)*
-- **Recommended Default & Safety Implications:** Keep `400 MiB` operational logs and `100 MiB` security audit logs strictly isolated. Never delete operational or audit records `< 90 days` merely because `400 MiB` fills. When `400 MiB` fills with `< 90-day` operational logs, emit a user alert and pause/throttle verbose operational logging (while preserving `25 MiB` rotation and `100 MiB` security audit logging) until the user exports/archives/clears operational logs or records age past `90 days`. *Safety implication:* Preserves `DEC-5B-03` `90-day` retention without silent deletion and keeps `100 MiB` security audit capacity unaffected.
+- **Exact Unresolved Question:** What should happen when the **`400 MiB` operational log allocation** fills while operational records are still younger than **`90 days`**, preserving both `DEC-5B-03` `90-day` retention and isolation from the `100 MiB` security audit reserve? *(The `90-day` retention period under `DEC-5B-03` is already approved and is NOT reopened.)*
+- **Recommended Default & Safety Implications (`PENDING USER APPROVAL`):**
+  - Keep `400 MiB` operational logging and the `100 MiB` security audit reserve strictly isolated.
+  - **Never delete operational records younger than `90 days` merely because the `400 MiB` allocation is full.**
+  - When `400 MiB` fills with `< 90-day` operational logs, **alert the user** and **throttle/pause verbose, nonessential operational logging** (while preserving `25 MiB` rotation and `100 MiB` security audit logging).
+  - Permit **archival/export to reclaim local space only when the records remain preserved in an approved archive** (unarchived early deletion is not an ordinary cleanup option).
+  - *Safety implication:* Preserves `DEC-5B-03` `90-day` retention without unarchived early deletion and keeps `100 MiB` security audit capacity unaffected.
 - **Alternatives & Trade-Offs:**
-  - *Alternative A:* Compress/archive rotated `< 90-day` operational files within `400 MiB` to reclaim space while preserving `90-day` retention.
-  - *Alternative B:* User-approved operational overflow policy (e.g., explicit user authorization to trim verbose debug traces when `< 90 days` — requires explicit user approval).
+  - *Alternative A:* Automatic local compression of rotated `< 90-day` operational files within `400 MiB` (reclaims space while preserving `90-day` retention, adds CPU/I/O overhead).
+  - *Alternative B:* Halt all operational logging immediately at `400 MiB` without throttling (simpler, but drops even high-priority operational diagnostics until archived).
 - **Dependencies on `DEC-5B-06` & Approved Policies:** Preserves `DEC-5B-03` (`90-day` retention, `25 MiB` max file, `400 MiB` operational / `100 MiB` security audit split) and `DEC-5B-06` Safeguard 2 (never silently delete security audit records).
 
 ### `G2-DEC-07` — Security Audit Record Purge Policy for Records Older Than `90 Days`
@@ -95,7 +105,22 @@ Do **not** reopen or ask the user to reapprove these settled decisions:
 
 ---
 
-## 4. Remaining Gate 0 Open Decisions & Validation Gaps
+## 4. Consolidated User Decision Sheet (`G2-DEC-02` through `G2-DEC-07` — All `PENDING USER APPROVAL`)
+
+*(None of the six decisions below are approved; selecting or modifying any item requires explicit user confirmation.)*
+
+| ID | Status | Recommended Default | Alternatives | Consequences / Trade-Offs |
+|---|---|---|---|---|
+| `G2-DEC-02` | `PENDING USER APPROVAL` | Class M (tool calls, lifecycle/auth faults, DACL failures, cloud dispatch, security settings) vs. Class O (UI nav, `SCR-11` view/export, **pure local chat without tools**) | Place pure local chat without tools in Class M; or adjust Class M/O boundaries | Default preserves offline local chat when `100 MiB` audit reserve is full while blocking security-sensitive actions; Class M alternative blocks all chat on reserve exhaustion |
+| `G2-DEC-03` | `PENDING USER APPROVAL` | Fail closed for mandatory Class M audit; **no unprotected `%TEMP%` fallback**; visible `AuditFallbackAlert` on **`SCR-11` and Top Bar** | `SCR-11`-only alert (no Top Bar); or blocking modal dialog | Default prevents `DEC-5B-05` DACL bypass and avoids silent failure; `SCR-11`-only reduces visibility; modal interrupts Class O work |
+| `G2-DEC-04` | `PENDING USER APPROVAL` | Event-triggered recovery (no busy polling), `DEC-5B-05` Option C DACL revalidation, **`< 95 MiB` usage** before resuming Class M, synthetic `AuditCapacityRestored` write | Zero hysteresis (`< 100 MiB`); `< 90 MiB` margin; periodic background polling | `95 MiB` prevents rapid block/unblock flapping near `100 MiB`; zero hysteresis risks immediate re-exhaustion; polling adds HDD I/O |
+| `G2-DEC-05` | `PENDING USER APPROVAL` | **`64`-entry** redacted diagnostic buffer, single-writer serialized handle, **retain existing entries + bounded overflow indicator** on exhaustion (no unbounded RAM; Class M stays blocked) | `128`-entry buffer; overwrite-oldest ring; no emergency buffer (status flags only) | `64`-entry retain-existing bounds RAM and preserves initial failure trigger without replacing durable audit records; no buffer loses diagnostic context |
+| `G2-DEC-06` | `PENDING USER APPROVAL` | Preserve `90-day` operational records; **alert user and throttle/pause verbose logging** at `400 MiB`; **archive/export to an approved archive before early local removal** (never delete `< 90-day` logs unarchived; keep `100 MiB` isolated) | Automatic local compression within `400 MiB`; immediate hard stop of all operational logging at `400 MiB` | Default protects `DEC-5B-03` `90-day` retention and `100 MiB` audit reserve without unarchived early deletion; compression adds CPU/I/O |
+| `G2-DEC-07` | `PENDING USER APPROVAL` | **Explicit user approval for each purge** of security audit records `> 90 days`; **no automatic purge** | One-time explicit policy approval for disclosed `> 90-day` auto-purge (7 safeguards); mandatory archive/export before purge | Default guarantees zero unintended automatic deletion; requires manual user purge when `> 90-day` logs accumulate |
+
+---
+
+## 5. Remaining Gate 0 Open Decisions & Validation Gaps
 
 - **Unresolved Gate 0 User Decisions (`USER DECISION REQUIRED`):** `DEC-5B-01` (SQLite anti-rollback), `DEC-5B-02` (cloud image-gen spending policy), `DEC-5B-04` (`EventRouter` queue depth/TTL).
 - **Remaining Validation & Selection Gaps:** Alternative B lifecycle validation (`UD-MP4B-001` `OUTSTANDING`), numeric memory reserve determination (`UD-MP4B-002` `NOT APPROVED`), final Coordinator model selection (`UD-MP4B-003` `NOT SELECTED`), and remaining unverified dependency subcomponents `DEP-5B-01` through `DEP-5B-05` (`DEP-5B-06` `OUT OF SCOPE`).

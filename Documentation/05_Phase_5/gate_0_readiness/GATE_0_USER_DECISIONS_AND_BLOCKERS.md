@@ -60,7 +60,7 @@
   5. Alert the user when logging fails or the reserve is exhausted.
   6. Resume affected functionality safely after logging capacity is restored.
 - **Approved Warning Thresholds (`G2-DEC-01 — USER APPROVED — DESIGN POLICY ONLY`):** `100 MiB` reserve capacity; `75 MiB` (`75%`) early warning; `90 MiB` (`90%`) critical warning; at `100 MiB` exhaustion, apply the six approved `DEC-5B-06` safeguards. *(Design-policy decision only; does NOT authorize implementation.)*
-- **Remaining Unresolved Engineering & Policy Details Tracked in Gate 2 (`PENDING USER APPROVAL` — `G2-DEC-02`–`07`):** Class M vs. Class O action classification (including pure local chat), logger failure detection/fallback/alerts, recovery procedure & hysteresis (`95 MiB` recommended default — `PENDING USER APPROVAL`), emergency buffer (`64–128` entries recommended default — `PENDING USER APPROVAL`) & concurrent write serialization, operational `400 MiB` quota-overflow behavior preserving `90-day` retention (`G2-DEC-06`), and `> 90-day` security audit purge policy (`G2-DEC-07`).
+- **Remaining Unresolved Engineering & Policy Details Tracked in Gate 2 (`PENDING USER APPROVAL` — `G2-DEC-02`–`07`):** Class M vs. Class O action classification (including pure local chat), logger failure detection/fallback/alerts, recovery procedure & hysteresis (`< 95 MiB` recommended default — `PENDING USER APPROVAL`), emergency buffer (`64` entries maximum redacted diagnostic metadata recommended default — `PENDING USER APPROVAL`) & concurrent write serialization, operational `400 MiB` quota-overflow behavior preserving `90-day` retention (`G2-DEC-06`), and `> 90-day` security audit purge policy (`G2-DEC-07`).
 
 ---
 
