@@ -3,12 +3,13 @@
 - **Document ID:** `P5-GATE0-001`
 - **Project:** KAATYA / AI Command Centre
 - **Workspace:** `A:\MASTER AI`
-- **Date:** `2026-12-04`
+- **Date:** `2026-12-04` *(Revised `2026-12-05`)*
 - **Repository / Branch:** `vishishthgaurlittle-byte/stitch-neural-command-audit` (`main`)
 - **Authoritative Baselines:**
   - MP-5B Planning Closeout: `ac477b0156a5c24366342785d75333c6de2ef35f` (`CLOSED — USER ACCEPTED`)
   - Gate 1 Validation-Only Authorization Baseline: `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`
-  - Gate 1 Closeout Evidence Baseline: `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)
+  - Gate 1 Evidence Baseline: `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)
+  - Prior Gate 0/Gate 2 Documentation Revision: `19bcbc9911b7651523df07630ccb379639cd3484`
 - **Gate 0 Status:** **`NOT PASSED`** *(Awaiting explicit user implementation authorization and open Gate 0/Gate 2 prerequisites)*
 - **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*
 - **Gate 2 Status:** **`NOT PASSED`**
@@ -26,11 +27,17 @@
 2. **Approved User Decisions (Design-Only — Do Not Authorize Implementation):**
    - `DEC-5B-03`: `90-day` retention, `25 MiB` max individual log file, `500 MiB` total quota (`400 MiB` operational logging + `100 MiB` security audit reserve).
    - `DEC-5B-05`: `Option C` DACL (Current KAATYA user, `SYSTEM`, `Administrators`; protected DACL, inheritance disabled, explicit ACEs only, no broad-access ACEs).
-   - `DEC-5B-06`: Six-point audit-capacity policy: (1) warn before `100 MiB` reserve fills, (2) never silently delete security audit records, (3) temporarily block security-sensitive actions requiring unavailable audit recording, (4) continue safe ordinary functionality wherever possible, (5) alert when logging fails or reserve is exhausted, (6) safely resume affected functionality after logging capacity is restored.
-   - `UD-MP4B-001`–`005`: Alternative B Coordinator residency (lifecycle validation `OUTSTANDING`); test-first memory reserve (no numeric reserve approved); test-all-3 Coordinator candidates first (all 3 tested; final model selection pending); review security plan before building; hybrid online-first image generation (local later).
+   - `DEC-5B-06`: Six-point audit-capacity policy: (1) warn before the `100 MiB` security audit reserve fills, (2) never silently delete security audit records, (3) temporarily block security-sensitive actions requiring unavailable audit recording, (4) continue safe ordinary functionality wherever possible, (5) alert the user when logging fails or the reserve is exhausted, (6) resume affected functionality safely after logging capacity is restored.
+   - `UD-MP4B-001`–`005` (**Approved Project Directions — NOT `USER DECISION REQUIRED`**):
+     - `UD-MP4B-001`: Alternative B Coordinator residency is **approved**; **lifecycle validation is outstanding** (`OUTSTANDING`).
+     - `UD-MP4B-002`: Test-first memory policy is **approved**; **numeric memory reserve remains unapproved** (`NOT APPROVED`) pending evidence and a later user decision.
+     - `UD-MP4B-003`: Test-all-three Coordinator candidates policy is **approved**; all three have been tested; **final Coordinator model selection remains pending** (`NOT SELECTED`) the user's choice.
+     - `UD-MP4B-004`: Review the security plan before building is **approved**.
+     - `UD-MP4B-005`: Hybrid online-first image generation, local generation later is **approved** *(product direction only; not implementation authorization)*.
 3. **Why Gate 0 and Gate 2 Remain `NOT PASSED`:**
-   - Open Gate 0 decisions remain unresolved (`DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`, `UD-MP4B-002` numeric memory reserve, `UD-MP4B-003` final Coordinator model, `UD-MP4B-001` Alt B lifecycle validation).
-   - Gate 2 engineering/policy choices for `DEC-5B-06` (`G2-DEC-01`–`07`) remain `PROPOSED` / unresolved.
+   - **Unresolved User Decisions:** `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` (`USER DECISION REQUIRED`).
+   - **Outstanding Validation & Pending Later Selections:** `UD-MP4B-001` Alternative B lifecycle validation (`OUTSTANDING`); `UD-MP4B-002` numeric memory reserve (`NOT APPROVED`); `UD-MP4B-003` final Coordinator model (`NOT SELECTED`).
+   - **Unresolved Gate 2 Engineering/Policy Choices:** `G2-DEC-01`–`07` (`PROPOSED — NOT APPROVED`).
    - Dependency validation is incomplete: `DEP-5B-02` and `DEP-5B-03` are **partially validated** only (for `WP-5B-01` Gate 1 subcomponents), while `DEP-5B-01` (`BLOCKED`/`UNVERIFIED`, `APP_SRC_TAURI_EXISTS=False`), `DEP-5B-04` (`UNVERIFIED`), `DEP-5B-05` (`UNVERIFIED`), and remaining subcomponents of `DEP-5B-02`/`03` remain `UNVERIFIED`; `DEP-5B-06` is `OUT OF SCOPE`.
    - **No implementation authorization has been issued** for any work package (`WP-5B-01` through `WP-5B-07`).
 
@@ -41,8 +48,9 @@
 | Category | Current Status |
 |---|---|
 | **Completed Documentation** | `MP-5A` security docs (`CLOSED / ACCEPTED WITH LISTED OBSERVATION`); `MP-5B` planning (`CLOSED — USER ACCEPTED`); Gate 1 closeout (`CLOSED — ACCEPTED WITH OBSERVATION`, `OBS-G1-01`); `DEC5B06_ENGINEERING_SPECIFICATION.md` (`PROPOSED`) |
-| **User Decisions Already Approved (Design-Only)** | `DEC-5B-03` (`90 days`, `25 MiB` max file, `500 MiB` total = `400 MiB` op + `100 MiB` audit reserve); `DEC-5B-05` (`Option C` DACL); `DEC-5B-06` (6-point audit-capacity policy); `UD-MP4B-001` (Alt B direction), `UD-MP4B-002` (test-first), `UD-MP4B-003` (test-all-3), `UD-MP4B-004` (review-plan-then-build), `UD-MP4B-005` (hybrid online-first) |
-| **User Decisions Still Pending** | `DEC-5B-01` (SQLite anti-rollback); `DEC-5B-02` (cloud spending policy); `DEC-5B-04` (`EventRouter` queue depth/TTL); Gate 2 `G2-DEC-01`–`07` (`DEC-5B-06` engineering/purge choices); `UD-MP4B-002` (numeric memory reserve `NOT APPROVED`); `UD-MP4B-003` (final Coordinator model `NOT SELECTED`); `UD-MP4B-001` (Alt B lifecycle validation `OUTSTANDING`) |
+| **Approved Project Directions (`UD-MP4B-001`–`005`)** | `UD-MP4B-001` (Alt B residency approved; lifecycle validation `OUTSTANDING`); `UD-MP4B-002` (test-first memory policy approved; numeric reserve `NOT APPROVED`); `UD-MP4B-003` (test-all-3 policy approved; all 3 tested; final model `NOT SELECTED`); `UD-MP4B-004` (review security plan first); `UD-MP4B-005` (hybrid online-first image gen) |
+| **Outstanding Validation** | `UD-MP4B-001` Alternative B lifecycle validation (`OUTSTANDING`); unverified dependency subcomponents below |
+| **Unresolved User Decisions & Pending Selections** | **Unresolved Gate 0 Decisions:** `DEC-5B-01` (SQLite anti-rollback), `DEC-5B-02` (cloud spending policy), `DEC-5B-04` (`EventRouter` queue depth/TTL). **Pending Later Selections:** `UD-MP4B-002` numeric memory reserve (`NOT APPROVED`), `UD-MP4B-003` final Coordinator model (`NOT SELECTED`). **Unresolved Gate 2 Choices:** `G2-DEC-01`–`07` (`PROPOSED — NOT APPROVED`) |
 | **Partially Validated Dependencies** | `DEP-5B-02` (`--api-key-file` `READ_ONCE_AT_STARTUP` passed in router mode `b12864`; `Host`, socket inheritance, `/shutdown` `UNVERIFIED`); `DEP-5B-03` (`dacl_option_c`, `MoveFileExW`, `FlushFileBuffers` API-level passed; `JobObject`, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, AV interference `UNVERIFIED`) |
 | **Unverified / Blocked / Out-of-Scope Dependencies** | `DEP-5B-01` (`BLOCKED`/`UNVERIFIED`: `App\src-tauri` absent); `DEP-5B-04` (`UNVERIFIED`: TPM monotonic-counter); `DEP-5B-05` (`UNVERIFIED`: Vite dev port); `DEP-5B-06` (`OUT OF SCOPE`: local FLUX.2 runtime) |
 | **Work Authorized / Not Authorized** | **Authorized:** None for implementation (Gate 1 validation-only authorization `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f` is `CLOSED — ACCEPTED WITH OBSERVATION`). **Not Authorized:** `WP-5B-01` through `WP-5B-07` (`NOT AUTHORIZED`). |

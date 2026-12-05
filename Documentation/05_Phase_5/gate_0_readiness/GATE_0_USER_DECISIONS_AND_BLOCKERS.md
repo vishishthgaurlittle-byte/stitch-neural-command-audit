@@ -2,9 +2,9 @@
 
 - **Document ID:** `P5-GATE0-002`
 - **Project:** KAATYA / AI Command Centre
-- **Date:** `2026-12-04`
-- **Gate 0 Status:** **`NOT PASSED`** · **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`**
-- **Rule:** No option is selected on the user's behalf. `DEC-5B-03`, `DEC-5B-05` (`Option C`), and `DEC-5B-06` are **`APPROVED — USER CONFIRMED — DESIGN ONLY`** (implementation remains `NOT AUTHORIZED`). `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` remain open (`USER DECISION REQUIRED`). Gate 2 engineering/purge choices (`G2-DEC-01`–`07`) remain `PROPOSED`.
+- **Date:** `2026-12-04` *(Revised `2026-12-05`)*
+- **Gate 0 Status:** **`NOT PASSED`** · **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`** · **MP-5B Planning:** **`CLOSED — USER ACCEPTED`**
+- **Rule:** No option is selected on the user's behalf. `DEC-5B-03`, `DEC-5B-05` (`Option C`), and `DEC-5B-06` are **`APPROVED — USER CONFIRMED — DESIGN ONLY`** (implementation remains `NOT AUTHORIZED`). `UD-MP4B-001`–`005` are **approved project directions** (not `USER DECISION REQUIRED`), with `UD-MP4B-001` lifecycle validation `OUTSTANDING`, `UD-MP4B-002` numeric memory reserve `NOT APPROVED`, and `UD-MP4B-003` final Coordinator model `NOT SELECTED`. `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` remain unresolved (`USER DECISION REQUIRED`). Gate 2 engineering/purge choices (`G2-DEC-01`–`07`) remain `PROPOSED — NOT APPROVED`.
 
 ---
 
@@ -53,13 +53,13 @@
 ### `DEC-5B-06` — Security Audit-Log Reserve Exhaustion Policy (`100 MiB` Reserve Full)
 - **Status:** **`DEC-5B-06 — APPROVED — USER CONFIRMED — DESIGN ONLY`** *(Not implemented, tested, or technically proven.)*
 - **Approved Six-Point Policy:**
-  1. Warn the user before the `100 MiB` security audit reserve fills.
+  1. Warn before the `100 MiB` security audit reserve fills.
   2. Never silently delete security audit records.
-  3. If required audit recording is unavailable, temporarily block security-sensitive actions that require audit recording.
+  3. Temporarily block security-sensitive actions requiring unavailable audit recording.
   4. Continue safe ordinary functionality wherever possible.
-  5. Alert the user when logging fails or the audit reserve is exhausted.
+  5. Alert the user when logging fails or the reserve is exhausted.
   6. Resume affected functionality safely after logging capacity is restored.
-- **Unresolved Engineering & Policy Details Tracked in Gate 2 (`PROPOSED` — `G2-DEC-01`–`07`):** Warning/critical thresholds (`75%`/`90%` proposed), Class M vs. Class O action classification (including pure local chat), logger failure alerting & non-fallback behavior, recovery procedure & hysteresis (`95 MiB` proposed), emergency ring buffer (`64–128` entries proposed) & concurrent write serialization, and `90-day` retention interaction / purge authorization (`G2-DEC-06`/`07`).
+- **Unresolved Engineering & Policy Details Tracked in Gate 2 (`PROPOSED — NOT APPROVED` — `G2-DEC-01`–`07`):** Warning/critical thresholds (`75%`/`90%` `PROPOSED — NOT APPROVED`), Class M vs. Class O action classification (including pure local chat), logger failure alert & non-fallback behavior, recovery procedure & hysteresis (`95 MiB` `PROPOSED — NOT APPROVED`), emergency ring buffer (`64–128` entries `PROPOSED — NOT APPROVED`) & concurrent write serialization, `90-day` retention interaction with `400 MiB` operational overflow & `100 MiB` audit reserve (`G2-DEC-06`), and `> 90-day` purge authorization (`G2-DEC-07`).
 
 ---
 

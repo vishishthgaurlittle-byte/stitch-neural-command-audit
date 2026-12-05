@@ -2,7 +2,9 @@
 
 **Repository:** `vishishthgaurlittle-byte/stitch-neural-command-audit`  
 **Branch:** `main`  
-**Baseline Commit:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e`  
+**Date:** `2026-12-04` *(Revised `2026-12-05`)*  
+**Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
+**Prior Gate 0/Gate 2 Documentation Revision:** `19bcbc9911b7651523df07630ccb379639cd3484`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*  
 **Gate 2 Status:** **`NOT PASSED`**  
@@ -44,7 +46,7 @@ All seven MP-5B work packages remain **`NOT AUTHORIZED`**:
 
 ## 3. Summary of Active Gate 2 Blockers & Resolution Requirements
 
-1. **Unresolved Gate 2 Decisions (`G2-DEC-01` through `G2-DEC-07`):** Proposed thresholds (`75%`, `90%`, `95 MiB`, `64–128` entries), Class M / Class O boundary (including pure local chat), failure alerting/non-fallback, recovery trigger/hysteresis, concurrent-write/crash-recovery emergency behavior, and `90-day` retention vs. `> 90-day` purge authorization (`G2-DEC-06`, `G2-DEC-07`) remain `PROPOSED`. **Resolution:** Explicit user decisions on `G2-DEC-01`–`07`.
+1. **Unresolved Gate 2 Decisions (`G2-DEC-01` through `G2-DEC-07` — `PROPOSED — NOT APPROVED`):** Proposed thresholds (`75%`, `90%`, `95 MiB`, `64–128` entries — all `PROPOSED — NOT APPROVED`), Class M / Class O boundary (including pure local chat), failure alerting/non-fallback, recovery trigger/hysteresis, concurrent-write/crash-recovery emergency behavior, operational `400 MiB` quota-overflow handling when records are `< 90 days`, and `> 90-day` security audit purge authorization (`G2-DEC-06`, `G2-DEC-07`) remain unresolved. **Resolution:** Explicit user decisions on `G2-DEC-01`–`07`.
 2. **Partial Dependency Coverage:** `DEP-5B-02` and `DEP-5B-03` have `UNVERIFIED` subcomponents required by `WP-5B-02`, `WP-5B-03`, and `WP-5B-05`; `DEP-5B-01`, `DEP-5B-04`, and `DEP-5B-05` remain `UNVERIFIED`. **Resolution:** Bounded authorized validation per target work package or explicit scope exclusion.
 3. **Production Hardening Requirement (`OBS-G1-01`):** Any future production ACE parser in `WP-5B-01` must validate `ACE_HEADER.AceType` and `ACE_HEADER.AceSize` before casting to a specific ACE structure. **Resolution:** Incorporate into `WP-5B-01` acceptance criteria.
 4. **No Implementation Authorization:** Gate 0 and Gate 2 remain `NOT PASSED`. **Resolution:** Even after Gate 2 passes, a separate, explicit user authorization naming exact permitted paths and scope is required before implementing `WP-5B-01` or any other work package.
