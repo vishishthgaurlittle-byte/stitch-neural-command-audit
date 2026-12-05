@@ -4,7 +4,7 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `19bcbc9911b7651523df07630ccb379639cd3484`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `c1b0196ef857f4531aa36069f0388143b9e26c44`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*  
 **Gate 2 Status:** **`NOT PASSED`**  
@@ -34,19 +34,19 @@ All seven MP-5B work packages remain **`NOT AUTHORIZED`**:
 
 | Work Package | Authoritative Scope | Authorization Status | Dependencies & Decisions Blocking Readiness |
 |---|---|---|---|
-| `WP-5B-01` | **Secrets, DACL, and Logging** (`SEC-SC-03`, `04`, `15`, `22-PROPOSED`, `25-PROPOSED`) | `NOT AUTHORIZED` | Design-approved (`DEC-5B-03`, `DEC-5B-05` Opt C, `DEC-5B-06` 6-point policy) + Gate 1 `WP-5B-01` bounded subtests closed with `OBS-G1-01`; **blocked** by unresolved `DEC-5B-06` Gate 2 choices (`G2-DEC-01`–`07`), `OBS-G1-01` production `ACE_HEADER` hardening requirement, Gate 0/Gate 2 pass, and explicit implementation authorization |
+| `WP-5B-01` | **Secrets, DACL, and Logging** (`SEC-SC-03`, `04`, `15`, `22-PROPOSED`, `25-PROPOSED`) | `NOT AUTHORIZED` | Design-approved (`DEC-5B-03`, `DEC-5B-05` Opt C, `DEC-5B-06` 6-point policy, `G2-DEC-01` `USER APPROVED — DESIGN POLICY ONLY`) + Gate 1 `WP-5B-01` bounded subtests closed with `OBS-G1-01`; **blocked** by unresolved `DEC-5B-06` Gate 2 choices (`G2-DEC-02`–`07` `PENDING USER APPROVAL`), `OBS-G1-01` production `ACE_HEADER` hardening requirement, Gate 0/Gate 2 pass, and explicit implementation authorization |
 | `WP-5B-02` | **Handle and Filesystem** (`SEC-SC-11`, `23-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01` prerequisite and `UNVERIFIED` `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`) |
 | `WP-5B-03` | **Process, Loopback, and CLI** (`SEC-SC-05`–`08`, `12`, `13`, `21-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01`/`02` prerequisites, `UNVERIFIED` `DEP-5B-02` (socket inheritance, `Host` validation), `UNVERIFIED` `DEP-5B-03` (`JobObject`, `GetExtendedTcpTable`), and `G2-DEC-02` Class M sidecar-lifecycle audit gating |
 | `WP-5B-04` | **Model Isolation and Tool Authorization** (`SEC-SC-16-PROPOSED`, `17-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `WP-5B-01`/`02` prerequisites and `G2-DEC-02` Class M tool-call audit gating |
 | `WP-5B-05` | **Alternative B Lifecycle, SQLite, and EventRouter** (`SEC-SC-14`, `18-PROPOSED`–`20-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `DEC-5B-01`, `DEC-5B-04`, `DEP-5B-02` (`/shutdown` `UNVERIFIED`), `DEP-5B-04` (if Opt 3), Alt B lifecycle validation (`OUTSTANDING`), `WP-5B-01`/`03`/`04`, and `G2-DEC-02` Class M lifecycle audit gating |
-| `WP-5B-06` | **Tauri IPC, CSP, and Origins** (`SEC-SC-01`, `02`, `09`, `10`, `26-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `DEP-5B-01` (`App\src-tauri` scaffold absent; WebView2 prod origin/CSP `UNVERIFIED`), `DEP-5B-05` (`App/vite.config.ts` port `UNVERIFIED`), `WP-5B-01`–`05`, plus UI alert integration (`AuditReserveWarning` / `AuditReserveCritical` / `AuditFallbackAlert` on `SCR-11` & Top Bar) from `G2-DEC-01`/`03` |
+| `WP-5B-06` | **Tauri IPC, CSP, and Origins** (`SEC-SC-01`, `02`, `09`, `10`, `26-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `DEP-5B-01` (`App\src-tauri` scaffold absent; WebView2 prod origin/CSP `UNVERIFIED`), `DEP-5B-05` (`App/vite.config.ts` port `UNVERIFIED`), `WP-5B-01`–`05`, plus UI alert integration (`AuditReserveWarning` / `AuditReserveCritical` / `AuditFallbackAlert` on `SCR-11` & Top Bar; `G2-DEC-01` thresholds approved design-only, `G2-DEC-03` `PENDING USER APPROVAL`) |
 | `WP-5B-07` | **Cloud Image Generation and Budget** (`SEC-SC-24-PROPOSED`) | `NOT AUTHORIZED` | **Blocked** by `DEC-5B-02` (cloud spending policy), `WP-5B-01`/`04`/`05`/`06`, and `G2-DEC-02` Class M cloud-dispatch audit gating *(Note: `DEP-5B-06` local FLUX.2 is `OUT OF SCOPE` for MP-5B)* |
 
 ---
 
 ## 3. Summary of Active Gate 2 Blockers & Resolution Requirements
 
-1. **Unresolved Gate 2 Decisions (`G2-DEC-01` through `G2-DEC-07` — `PROPOSED — NOT APPROVED`):** Proposed thresholds (`75%`, `90%`, `95 MiB`, `64–128` entries — all `PROPOSED — NOT APPROVED`), Class M / Class O boundary (including pure local chat), failure alerting/non-fallback, recovery trigger/hysteresis, concurrent-write/crash-recovery emergency behavior, operational `400 MiB` quota-overflow handling when records are `< 90 days`, and `> 90-day` security audit purge authorization (`G2-DEC-06`, `G2-DEC-07`) remain unresolved. **Resolution:** Explicit user decisions on `G2-DEC-01`–`07`.
+1. **Unresolved Gate 2 Decisions (`G2-DEC-02` through `G2-DEC-07` — `PENDING USER APPROVAL`):** (`G2-DEC-01` `75%`/`90%` thresholds are now `USER APPROVED — DESIGN POLICY ONLY`.) Remaining unresolved items: Class M / Class O boundary (including pure local chat), logger failure detection/fallback/alerts, recovery trigger & hysteresis (`95 MiB` recommended default — `PENDING USER APPROVAL`), emergency buffer (`64–128` entries recommended default — `PENDING USER APPROVAL`) & concurrent-write handling, operational `400 MiB` quota-overflow behavior preserving `90-day` retention (`G2-DEC-06`), and `> 90-day` security audit purge policy (`G2-DEC-07`). **Resolution:** Explicit user decisions on `G2-DEC-02`–`07`.
 2. **Partial Dependency Coverage:** `DEP-5B-02` and `DEP-5B-03` have `UNVERIFIED` subcomponents required by `WP-5B-02`, `WP-5B-03`, and `WP-5B-05`; `DEP-5B-01`, `DEP-5B-04`, and `DEP-5B-05` remain `UNVERIFIED`. **Resolution:** Bounded authorized validation per target work package or explicit scope exclusion.
 3. **Production Hardening Requirement (`OBS-G1-01`):** Any future production ACE parser in `WP-5B-01` must validate `ACE_HEADER.AceType` and `ACE_HEADER.AceSize` before casting to a specific ACE structure. **Resolution:** Incorporate into `WP-5B-01` acceptance criteria.
 4. **No Implementation Authorization:** Gate 0 and Gate 2 remain `NOT PASSED`. **Resolution:** Even after Gate 2 passes, a separate, explicit user authorization naming exact permitted paths and scope is required before implementing `WP-5B-01` or any other work package.

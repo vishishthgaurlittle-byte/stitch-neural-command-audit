@@ -4,7 +4,7 @@
 - **Project:** KAATYA / AI Command Centre
 - **Date:** `2026-12-04` *(Revised `2026-12-05`)*
 - **Gate 0 Status:** **`NOT PASSED`** · **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`** · **MP-5B Planning:** **`CLOSED — USER ACCEPTED`**
-- **Rule:** No option is selected on the user's behalf. `DEC-5B-03`, `DEC-5B-05` (`Option C`), and `DEC-5B-06` are **`APPROVED — USER CONFIRMED — DESIGN ONLY`** (implementation remains `NOT AUTHORIZED`). `UD-MP4B-001`–`005` are **approved project directions** (not `USER DECISION REQUIRED`), with `UD-MP4B-001` lifecycle validation `OUTSTANDING`, `UD-MP4B-002` numeric memory reserve `NOT APPROVED`, and `UD-MP4B-003` final Coordinator model `NOT SELECTED`. `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` remain unresolved (`USER DECISION REQUIRED`). Gate 2 engineering/purge choices (`G2-DEC-01`–`07`) remain `PROPOSED — NOT APPROVED`.
+- **Rule:** No option is selected on the user's behalf. `DEC-5B-03`, `DEC-5B-05` (`Option C`), `DEC-5B-06`, and `G2-DEC-01` (`75 MiB`/`90 MiB` warning thresholds) are **`APPROVED — USER CONFIRMED — DESIGN ONLY`** / **`USER APPROVED — DESIGN POLICY ONLY`** (implementation remains `NOT AUTHORIZED`). `UD-MP4B-001`–`005` are **approved project directions** (not `USER DECISION REQUIRED`), with `UD-MP4B-001` lifecycle validation `OUTSTANDING`, `UD-MP4B-002` numeric memory reserve `NOT APPROVED`, and `UD-MP4B-003` final Coordinator model `NOT SELECTED`. `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` remain unresolved (`USER DECISION REQUIRED`). Remaining Gate 2 engineering/purge choices (`G2-DEC-02`–`07`) remain `PENDING USER APPROVAL`.
 
 ---
 
@@ -59,7 +59,8 @@
   4. Continue safe ordinary functionality wherever possible.
   5. Alert the user when logging fails or the reserve is exhausted.
   6. Resume affected functionality safely after logging capacity is restored.
-- **Unresolved Engineering & Policy Details Tracked in Gate 2 (`PROPOSED — NOT APPROVED` — `G2-DEC-01`–`07`):** Warning/critical thresholds (`75%`/`90%` `PROPOSED — NOT APPROVED`), Class M vs. Class O action classification (including pure local chat), logger failure alert & non-fallback behavior, recovery procedure & hysteresis (`95 MiB` `PROPOSED — NOT APPROVED`), emergency ring buffer (`64–128` entries `PROPOSED — NOT APPROVED`) & concurrent write serialization, `90-day` retention interaction with `400 MiB` operational overflow & `100 MiB` audit reserve (`G2-DEC-06`), and `> 90-day` purge authorization (`G2-DEC-07`).
+- **Approved Warning Thresholds (`G2-DEC-01 — USER APPROVED — DESIGN POLICY ONLY`):** `100 MiB` reserve capacity; `75 MiB` (`75%`) early warning; `90 MiB` (`90%`) critical warning; at `100 MiB` exhaustion, apply the six approved `DEC-5B-06` safeguards. *(Design-policy decision only; does NOT authorize implementation.)*
+- **Remaining Unresolved Engineering & Policy Details Tracked in Gate 2 (`PENDING USER APPROVAL` — `G2-DEC-02`–`07`):** Class M vs. Class O action classification (including pure local chat), logger failure detection/fallback/alerts, recovery procedure & hysteresis (`95 MiB` recommended default — `PENDING USER APPROVAL`), emergency buffer (`64–128` entries recommended default — `PENDING USER APPROVAL`) & concurrent write serialization, operational `400 MiB` quota-overflow behavior preserving `90-day` retention (`G2-DEC-06`), and `> 90-day` security audit purge policy (`G2-DEC-07`).
 
 ---
 
