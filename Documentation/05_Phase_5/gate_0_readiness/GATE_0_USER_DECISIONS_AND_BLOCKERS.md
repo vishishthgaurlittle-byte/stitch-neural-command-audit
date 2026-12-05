@@ -34,7 +34,7 @@
 ### `DEC-5B-03` — Log Retention, Rotation & Disk Quota
 - **Status:** **`DEC-5B-03 — APPROVED — USER CONFIRMED — DESIGN ONLY`** *(Does NOT authorize implementation.)*
 - **Approved Values:** Retention `90 days`; max individual log file `25 MiB`; total logging quota `500 MiB` (`400 MiB` operational logging allocation + `100 MiB` security audit reserve).
-- **Related Policy:** See `DEC-5B-06` (`APPROVED — USER CONFIRMED — DESIGN ONLY`) and Gate 2 `G2-DEC-06`/`G2-DEC-07` (`PROPOSED` retention-expiry / purge mechanics).
+- **Related Policy:** See `DEC-5B-06` (`APPROVED — USER CONFIRMED — DESIGN ONLY`), `G2-DEC-06` (`USER APPROVED — DESIGN POLICY ONLY`; operational logging quota behavior), and `G2-DEC-07` (`USER APPROVED — DESIGN POLICY ONLY`; security audit purge policy).
 
 ### `DEC-5B-04` — `EventRouter` Deferred Queue Depth & TTL
 - **Status:** **`USER DECISION REQUIRED`** *(Blocks `WP-5B-05`)*

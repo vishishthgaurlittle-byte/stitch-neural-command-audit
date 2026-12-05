@@ -4,7 +4,7 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `28c00e5d8d10a44eeadc2e3288009f6261fa538a`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `5cb71ff61b7e9e29afdd782064be79c72c882145`  
 **Gate 0 Status:** **`NOT PASSED`**  
 **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
 **Gate 2 Status:** **`NOT PASSED`** *(Gate 2 design-policy decisions `G2-DEC-01`–`07` are recorded as `USER APPROVED — DESIGN POLICY ONLY`; Gate 2 remains `NOT PASSED` pending remaining review, `OBS-G1-01`, dependency validation, and separate explicit implementation authorization)*  
@@ -56,8 +56,9 @@ All approved items below are **design-policy decisions only** — they do **not*
 - **Approved Policy:**
   - Use **event-triggered recovery** rather than continuous polling.
   - Revalidate the protected **`DEC-5B-05` Option C DACL** before resuming affected security-sensitive functionality.
-  - Require audit usage to fall **below `95 MiB`** before resuming Class M functionality (followed by synthetic `AuditCapacityRestored` write).
+  - Require audit usage to fall **below `95 MiB`** before resuming Class M functionality.
   - Preserve the existing **`100 MiB` security audit reserve** (`DEC-5B-03`) and **`G2-DEC-01` warning thresholds (`75%` / `90%`)**.
+- **Proposed Implementation Mechanic (Not Promoted to Approved User Policy):** Writing a synthetic `AuditCapacityRestored` record via `CreateFileW` + `FlushFileBuffers` prior to clearing `AuditSinkState` remains a proposed engineering mechanic from `DEC5B06_ENGINEERING_SPECIFICATION.md`, distinct from the user-approved `G2-DEC-04` recovery policy above.
 
 ### `G2-DEC-05` — Bounded Emergency Diagnostic Buffer
 - **Status:** **`USER APPROVED — DESIGN POLICY ONLY`** *(Implementation `NOT AUTHORIZED`; affected WPs: `WP-5B-01`)*
