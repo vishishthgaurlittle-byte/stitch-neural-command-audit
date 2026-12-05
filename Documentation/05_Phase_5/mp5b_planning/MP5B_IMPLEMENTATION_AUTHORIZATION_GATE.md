@@ -63,7 +63,7 @@
 
 | Work Package | Global Gate 0 Req? | Package-Specific Decisions / Dependencies Required | Blocked If Unresolved? |
 |---|---|---|---|
-| `WP-5B-01` | **Yes** | `DEC-5B-03` (`APPROVED — DESIGN ONLY`: `90d`, `25 MiB`, `500 MiB` = `400+100`), `DEC-5B-05` (`APPROVED — DESIGN ONLY: Opt C`), `DEC-5B-06` (`APPROVED — DESIGN ONLY`; eng details unresolved), `DEP-5B-02` (`b12864` key-read timing), `DEP-5B-03` | Yes (blocks `WP-5B-01` only until Gate 0 auth + `DEP-5B-02`/`03` validation) |
+| `WP-5B-01` | **Yes** | `DEC-5B-03` (`APPROVED — DESIGN ONLY`), `DEC-5B-05` (`APPROVED — DESIGN ONLY: Opt C`), `DEC-5B-06` (`APPROVED — DESIGN ONLY`), `G2-DEC-01`–`07` (`USER APPROVED — DESIGN POLICY ONLY`); `DEP-5B-02` `WP-5B-01` `--api-key-file` (`READ_ONCE_AT_STARTUP` in `b12864` router mode — **validated**, no rerun); `DEP-5B-03` `WP-5B-01` `dacl_option_c`, `MoveFileExW`, API-level `FlushFileBuffers` (**validated with `OBS-G1-01`**, no rerun; remaining `DEP-5B-02`/`03` subcomponents for `WP-5B-02`/`03`/`05` remain `UNVERIFIED`) | Yes — requires Gate 0 (Category 1 Global), `WP-5B-01` Gate 2 pre-impl readiness (`OBS-G1-01` 5-pt ACE criteria), and separate explicit `WP-5B-01` impl auth *(does not repeat completed bounded Gate 1 validation)* |
 | `WP-5B-02` | **Yes** | `WP-5B-01` audit sink, `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`) | Yes (blocks `WP-5B-02` only) |
 | `WP-5B-03` | **Yes** | `WP-5B-01`, `WP-5B-02`, `DEP-5B-02` (socket/`Host`), `DEP-5B-03` (JobObject/`GetExtendedTcpTable`) | Yes (blocks `WP-5B-03` only) |
 | `WP-5B-04` | **Yes** | `WP-5B-01`, `WP-5B-02` | Yes (blocks `WP-5B-04` only) |
