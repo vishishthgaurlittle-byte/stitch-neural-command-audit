@@ -3,7 +3,7 @@
 - **Document ID:** `P5-GATE0-003`
 - **Project:** KAATYA / AI Command Centre
 - **Date:** `2026-12-04` *(Revised `2026-12-05`)*
-- **Gate 0 Status:** **`NOT PASSED`** · **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`** · **MP-5B Planning:** **`CLOSED — USER ACCEPTED`**
+- **Gate 0 Status:** **`NOT PASSED`** · **Overall Gate 1 Formal Status:** **`NOT PASSED`** · **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`** · **MP-5B Planning:** **`CLOSED — USER ACCEPTED`**
 - **Rule:** Documentation existence and Gate 1 validation do **not** authorize implementation. All `7` work packages remain **`NOT AUTHORIZED`**.
 
 | Work Package | 1. Prerequisites | 2. Open User Decisions | 3. Technical Dependencies | 4. Required Future Tests (`NOT EXECUTED`) | 5. Required Acceptance Evidence | 6. Authorization & Gate Readiness Status |

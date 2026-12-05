@@ -9,10 +9,13 @@
   - MP-5B Planning Closeout: `ac477b0156a5c24366342785d75333c6de2ef35f` (`CLOSED — USER ACCEPTED`)
   - Gate 1 Validation-Only Authorization Baseline: `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`
   - Gate 1 Evidence Baseline: `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)
-  - Prior Gate 0/Gate 2 Documentation Revision: `c9a5c41b38fb591568c5f3fd77fed2f717b6b3c8`
+  - Prior Gate 0/Gate 2 Documentation Revision: `6a11b910818a67c393b9088eb10d426d70ce57fe`
   - Authoritative Gate Order Reference: `PHASE_5_AUTHORITATIVE_GATE_ORDER_AND_AUTHORIZATION_MATRIX.md` (`P5-MP5B-PLAN-004`)
-- **Gate 0 Status:** **`NOT PASSED`** *(Awaiting explicit user implementation authorization and open Gate 0/Gate 2 prerequisites)*
-- **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*
+  - Historical Proposal Record Note: `GATE_0_GLOBAL_AUTHORIZATION_PROPOSAL.md` (`P5-GATE0-PROP-001`) remains an unsigned historical record used solely as the scope reference for the narrow Gate 1 validation-only authorization (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`), not Category 1 Global Implementation Authorization.
+- **Gate 0 Status:** **`NOT PASSED`** *(Awaiting Category 1 Global Implementation Authorization and open Gate 0/Gate 2 prerequisites)*
+- **Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`** *(Blocked by Gate 0 & unverified downstream dependencies)*
+- **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01` recorded)*
+- **Downstream `WP-5B-02`–`07` Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`**
 - **Gate 2 Status:** **`NOT PASSED`**
 - **MP-5B Planning Documentation Status:** **`CLOSED — USER ACCEPTED`**
 - **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**

@@ -26,7 +26,8 @@
   2. Package-specific technical dependencies (`DEP-5B-01`–`DEP-5B-05`) verified via authorized probe or explicitly mitigated.
   3. Package-specific user decisions (`DEC-5B-01`–`DEC-5B-05`) resolved for the target work package(s).
   4. `DOC-MAINT-01` (`T-06` shorthand cleanup) scheduled/approved.
-- **Current Status:** **`NOT PASSED — BLOCKED BY GATE 0 & UNVERIFIED DEPENDENCIES`**
+- **Current Status (Overall Gate 1 Formal Status):** **`NOT PASSED — BLOCKED BY GATE 0 & UNVERIFIED DEPENDENCIES`**
+- **Governance Clarification (Scoped / Per-Package Gate 1 Evidence Closure):** This document defines the global five-gate control model and did not originally define per-package Gate 1 closure. Under the subsequent narrow, validation-only user authorization (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`), `WP-5B-01`-scoped Gate 1 validation evidence (`DEP-5B-02` `--api-key-file` and `DEP-5B-03` `dacl_option_c` / `MoveFileExW` / API-level `FlushFileBuffers`, plus `DEC5B06_ENGINEERING_SPECIFICATION.md`) reached **`WP-5B-01`-Scoped Gate 1 Evidence Closure: `CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`). That scoped evidence closure does **not** constitute overall Gate 1 passage (`NOT PASSED`) and does **not** authorize `WP-5B-01` implementation or waive Gate 0 (`NOT PASSED`). Downstream `WP-5B-02`–`07` Gate 1 dependencies remain **`UNVERIFIED` / `BLOCKED`**.
 
 ### Gate 2 — Controlled Implementation Readiness
 - **Entry Criteria:**

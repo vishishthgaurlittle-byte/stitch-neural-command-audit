@@ -5,7 +5,9 @@
 **Date:** `2026-12-05`  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`, `OBS-G1-01`)  
 **Gate 0 Status:** **`NOT PASSED`**  
-**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
+**Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`**  
+**`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`)  
+**Downstream `WP-5B-02`–`07` Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`**  
 **Gate 2 Status:** **`NOT PASSED`**  
 **MP-5B Planning Documentation:** **`CLOSED — USER ACCEPTED`**  
 **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**
@@ -35,7 +37,8 @@ This master audit reconciles all Phase 5 Gate 0, Gate 1, and Gate 2 documentatio
 |---|---|---|---|
 | **MP-5B Planning** | `CLOSED — USER ACCEPTED` | `ac477b0156a5c24366342785d75333c6de2ef35f` | Already closed |
 | **Gate 0** | **`NOT PASSED`** | Open `DEC-5B-01`, `02`, `04`; unverified `DEP-5B-01`–`05`; no global impl auth | User decisions on `DEC-5B-01`/`02`/`04` (per WP) + explicit Category 1 Global Implementation Authorization |
-| **Gate 1** | **`CLOSED — ACCEPTED WITH OBSERVATION`** | `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`OBS-G1-01`) | Closed; do not reopen for `OBS-G1-01` |
+| **Gate 1 (Overall Formal Status)** | **`NOT PASSED`** | `P5-MP5B-PLAN-004` | Blocked by Gate 0 (`NOT PASSED`) & unverified downstream `DEP-5B-01`–`05` subcomponents |
+| **Gate 1 (`WP-5B-01`-Scoped Evidence Closure)** | **`CLOSED — ACCEPTED WITH OBSERVATION`** | `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`OBS-G1-01`) | Closed for narrow `WP-5B-01` validation scope only; does **not** pass overall Gate 1 or authorize implementation |
 | **Gate 2** | **`NOT PASSED`** | Gate 0 `NOT PASSED`; `WP-5B-01` controlled implementation readiness (Gate 2) not yet reviewed/passed | Gate 0 passed + `WP-5B-01` Gate 2 pre-implementation readiness confirmed (rollback/recovery, `i3-6100T`/HDD constraints, `OBS-G1-01` in spec). *(Runtime tests `SEC-TEST-D01`–`D05`/`G01`–`G03` are Gate 3, after scoped `WP-5B-01` impl auth.)* |
 
 ---

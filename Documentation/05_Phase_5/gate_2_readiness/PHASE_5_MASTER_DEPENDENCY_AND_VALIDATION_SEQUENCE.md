@@ -3,7 +3,7 @@
 **Document ID:** `P5-MASTER-SEQ-001`  
 **Repository:** `vishishthgaurlittle-byte/stitch-neural-command-audit` (`main`)  
 **Date:** `2026-12-05`  
-**Gate 0 Status:** **`NOT PASSED`** · **Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`**  
+**Gate 0 Status:** **`NOT PASSED`** · **Overall Gate 1 Formal Status:** **`NOT PASSED`** · **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Gate 2 Status:** **`NOT PASSED`**  
 **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**
 
 ---

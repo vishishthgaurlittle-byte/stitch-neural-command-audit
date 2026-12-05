@@ -4,9 +4,9 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `c9a5c41b38fb591568c5f3fd77fed2f717b6b3c8`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `6a11b910818a67c393b9088eb10d426d70ce57fe`  
 **Gate 0 Status:** **`NOT PASSED`**  
-**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)*  
+**Overall Gate 1 Formal Status:** **`NOT PASSED`** · **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`OBS-G1-01` recorded)* · **Downstream `WP-5B-02`–`07` Gate 1:** **`UNVERIFIED` / `BLOCKED`**  
 **Gate 2 Status:** **`NOT PASSED`**  
 **MP-5B Planning Documentation Status:** **`CLOSED — USER ACCEPTED`**  
 **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**

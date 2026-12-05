@@ -4,10 +4,10 @@
 **Branch:** `main`  
 **Date:** `2026-12-04` *(Revised `2026-12-05`)*  
 **Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)  
-**Prior Gate 0/Gate 2 Documentation Revision:** `c9a5c41b38fb591568c5f3fd77fed2f717b6b3c8`  
+**Prior Gate 0/Gate 2 Documentation Revision:** `6a11b910818a67c393b9088eb10d426d70ce57fe`  
 **Authoritative Gate Order Reference:** `PHASE_5_AUTHORITATIVE_GATE_ORDER_AND_AUTHORIZATION_MATRIX.md` (`P5-MP5B-PLAN-004`)  
 **Gate 0 Status:** **`NOT PASSED`**  
-**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
+**Overall Gate 1 Formal Status:** **`NOT PASSED`** · **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** · **Downstream `WP-5B-02`–`07` Gate 1:** **`UNVERIFIED` / `BLOCKED`**  
 **Gate 2 Status:** **`NOT PASSED`** *(Controlled Implementation Readiness — pre-implementation gate; runtime tests belong to Gate 3)*  
 **MP-5B Planning Documentation:** **`CLOSED — USER ACCEPTED`**
 

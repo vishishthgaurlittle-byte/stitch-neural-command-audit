@@ -3,8 +3,10 @@
 **Document ID:** `P5-GATE-ORDER-001`  
 **Repository:** `vishishthgaurlittle-byte/stitch-neural-command-audit` (`main`)  
 **Date:** `2026-12-05`  
-**Gate 0 Status:** **`NOT PASSED`**  
-**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`)  
+**Gate 0 Status:** **`NOT PASSED`** *(Category 1 Global Implementation Authorization not granted; historical `GATE_0_GLOBAL_AUTHORIZATION_PROPOSAL.md` is an unsigned historical record used only as the scope reference for the earlier narrow Gate 1 validation-only authorization `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`)*  
+**Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`** *(Blocked by Gate 0 & unverified downstream dependencies)*  
+**`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`)  
+**Downstream `WP-5B-02`–`07` Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`**  
 **Gate 2 Status:** **`NOT PASSED`**  
 **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**  
 **Implementation Authorization Confirmation:** **NO IMPLEMENTATION AUTHORIZATION HAS BEEN GRANTED.**
@@ -27,6 +29,7 @@
 - **Is it a prerequisite to Gate 0 passage or separate after Gate 0?** In `P5-MP5B-PLAN-004`, Category 1 Global Implementation Authorization **is** Gate 0 itself. Satisfying Category 1 is what passes Gate 0.
 - **Is it blanket authorization for all WPs, or is per-WP authorization separately necessary?** It is a **global scope/authorization framework**, NOT blanket authorization for blocked packages. `P5-MP5B-PLAN-004` explicitly states that approving Gate 0 / one package never authorizes a package whose Category 2 prerequisites are unresolved. **Separate, explicit, per-WP implementation authorization** (naming target WP, permitted paths, and Category 2 closure) remains separately necessary.
 - **Has the user granted Category 1 Global Implementation Authorization?** **No** (`NOT PASSED`). Only narrow Gate 1 validation-only authorization (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`) was granted, and it explicitly excluded `WP-5B-01`–`07` implementation.
+- **Status of Historical `GATE_0_GLOBAL_AUTHORIZATION_PROPOSAL.md` (`P5-GATE0-PROP-001`):** Remains a **historical record** (unsigned proposal preserved untouched); it is **not** signed Category 1 Global Implementation Authorization and is relevant only as the scope reference for the earlier narrow Gate 1 validation-only authorization.
 
 ---
 
@@ -72,9 +75,11 @@
   1. User grants Category 1 Global Implementation Authorization (scope, WP exclusions, `TB-1`–`TB-6`, implementation order `WP-5B-01`->`07`, rollback/recovery expectations, permitted files/subsystems).
   2. Unresolved Gate 0 decisions (`DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`) are either decided by the user or explicitly scoped out of the initial authorization (blocking only `WP-5B-05` / `WP-5B-07`).
 
-### Gate 1 — Architecture & Dependency Readiness (`CLOSED — ACCEPTED WITH OBSERVATION` for `WP-5B-01` Scope)
-- **Current Status:** `CLOSED — ACCEPTED WITH OBSERVATION` (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`) for `WP-5B-01`-scoped `DEP-5B-02` (`--api-key-file`) and `DEP-5B-03` (`dacl_option_c`, `MoveFileExW`, API-level `FlushFileBuffers`), plus `DEC5B06_ENGINEERING_SPECIFICATION.md`.
-- **Downstream Note:** Downstream `DEP-5B-01`–`05` subcomponents for `WP-5B-02`–`07` remain `UNVERIFIED` and do not block `WP-5B-01`.
+### Gate 1 — Architecture & Dependency Readiness (`Overall Formal Status: NOT PASSED`; `WP-5B-01`-Scoped Evidence Closure: `CLOSED — ACCEPTED WITH OBSERVATION`)
+- **Gate 1 Validation Evidence for `WP-5B-01`:** Narrow validation work completed under its separate validation-only authorization (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`), published at `62876853b6491bbdfdd3a3ec4f541871cd3e764e` with `OBS-G1-01`.
+- **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** `CLOSED — ACCEPTED WITH OBSERVATION` — bounded solely to `WP-5B-01`-scoped `DEP-5B-02` (`--api-key-file`), `DEP-5B-03` (`dacl_option_c`, `MoveFileExW`, API-level `FlushFileBuffers`), and `DEC5B06_ENGINEERING_SPECIFICATION.md`.
+- **Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`** (Gate 0 has not passed and downstream `DEP-5B-01`–`05` subcomponents remain unverified).
+- **Downstream WP Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`** per affected package (`WP-5B-02`–`07`); does not block `WP-5B-01`.
 
 ### Gate 2 — Controlled Implementation Readiness (`NOT PASSED`)
 - **Entry Criteria:** Gate 0 passed + Gate 1 `WP-5B-01` validation closed (`CLOSED — ACCEPTED WITH OBSERVATION`).
