@@ -1,0 +1,86 @@
+# KAATYA Phase 5 — Gate 0 & Gate 2 Master Closure Audit
+
+**Document ID:** `P5-MASTER-AUDIT-001`  
+**Repository:** `vishishthgaurlittle-byte/stitch-neural-command-audit` (`main`)  
+**Date:** `2026-12-05`  
+**Gate 1 Evidence Baseline:** `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`, `OBS-G1-01`)  
+**Gate 0 Status:** **`NOT PASSED`**  
+**Gate 1 Status:** **`CLOSED — ACCEPTED WITH OBSERVATION`**  
+**Gate 2 Status:** **`NOT PASSED`**  
+**MP-5B Planning Documentation:** **`CLOSED — USER ACCEPTED`**  
+**Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**
+
+---
+
+## 1. Executive Audit Summary
+
+This master audit reconciles all Phase 5 Gate 0, Gate 1, and Gate 2 documentation against the authoritative repository state.
+
+- **What Can Be Closed Through Documentation Alone (Completed Here):**
+  - Corrected `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` technical specifications and consolidated acceptance sheet in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`.
+  - Synchronized `G2-DEC-01` through `G2-DEC-07` (`USER APPROVED — DESIGN POLICY ONLY`) across all Gate 0 and Gate 2 registers, matrices, and audit reports.
+  - Incorporated all 5 `OBS-G1-01` production ACE-parser hardening requirements into `WP-5B-01` future acceptance criteria.
+  - Applied explicit Part F2 evidence classifications (`PASS — evidence exists and was reviewed`, `PASS WITH OBSERVATION`, `FAIL`, `BLOCKED`, `NOT RUN`, `USER APPROVAL REQUIRED`) to `GATE_2_REVIEW_CHECKLIST.md`.
+- **What Cannot Be Closed by Documentation Alone (Explicit Blockers):**
+  - User approval of `DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`, and later selections (`UD-MP4B-002` numeric memory reserve, `UD-MP4B-003` final Coordinator model).
+  - Actual technical validation of `DEP-5B-01`–`05` unverified subcomponents and `UD-MP4B-001` Alternative B lifecycle validation.
+  - Separate, explicit user implementation authorization for `WP-5B-01` through `WP-5B-07`, followed by actual implementation and execution of `SEC-TEST-A01`–`H03`.
+
+---
+
+## 2. Exact Current Gate Statuses
+
+| Gate / Milestone | Current Status | Basis | What Is Needed to Pass / Close |
+|---|---|---|---|
+| **MP-5B Planning** | `CLOSED — USER ACCEPTED` | `ac477b0156a5c24366342785d75333c6de2ef35f` | Already closed |
+| **Gate 0** | **`NOT PASSED`** | Open `DEC-5B-01`, `02`, `04`; unverified `DEP-5B-01`–`05`; no global impl auth | User decisions on `DEC-5B-01`/`02`/`04` (per WP) + explicit Category 1 Global Implementation Authorization |
+| **Gate 1** | **`CLOSED — ACCEPTED WITH OBSERVATION`** | `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`OBS-G1-01`) | Closed; do not reopen for `OBS-G1-01` |
+| **Gate 2** | **`NOT PASSED`** | `G2-DEC-01`–`07` design-policy approved, but `WP-5B-01` not implemented/tested and impl not authorized | Separate explicit `WP-5B-01` implementation authorization, `OBS-G1-01` in `WP-5B-01` implementation/tests, and `SEC-TEST-D01`–`D05` / `G01`–`G03` pass |
+
+---
+
+## 3. Five-Dimension Readiness Separation
+
+| Dimension | Current State | Notes |
+|---|---|---|
+| **1. Approved Design Policy** | `DEC-5B-03`, `DEC-5B-05` (`Option C`), `DEC-5B-06` (6 safeguards), `G2-DEC-01`–`07`, `UD-MP4B-001`–`005` direction | Design policy only; synthetic `AuditCapacityRestored` write remains proposed mechanic |
+| **2. Documentation Readiness** | Complete & reconciled | `DEC-5B-01`/`02`/`04` packaged for single-response user decision; `OBS-G1-01` documented |
+| **3. Technical Validation** | Partial (`DEP-5B-02` key-read; `DEP-5B-03` DACL/MoveFileExW/API flush) | `DEP-5B-01`, `DEP-5B-04`, `DEP-5B-05`, `UD-MP4B-001` Alt B, and remaining `DEP-5B-02`/`03` subcomponents `UNVERIFIED` |
+| **4. Implementation Authorization** | **`NOT AUTHORIZED`** | `WP-5B-01` through `WP-5B-07` all `NOT AUTHORIZED` |
+| **5. Runtime Acceptance** | **`NOT RUN`** | `SEC-TEST-A01`–`H03` (`35` tests) `NOT EXECUTED`; `APP_SRC_TAURI_EXISTS=False` |
+
+---
+
+## 4. Remaining User Decisions & Technical Blockers
+
+- **Remaining User Decisions (`USER DECISION REQUIRED` / `PENDING USER APPROVAL`):**
+  - `DEC-5B-01` (SQLite anti-rollback / trust anchor — blocks `WP-5B-05`).
+  - `DEC-5B-02` (Cloud image-gen spending policy — blocks `WP-5B-07` only).
+  - `DEC-5B-04` (`EventRouter` deferred queue depth / TTL — blocks `WP-5B-05`).
+  - Pending later selections under approved `UD-MP4B-002`/`003`: numeric memory reserve (`NOT APPROVED`) and final Coordinator model (`NOT SELECTED`).
+- **Remaining Technical Dependency Blockers (`DEP-5B-01`–`06`):**
+  - `DEP-5B-01`: Tauri scaffold (`App\src-tauri` absent: `BLOCKED`/`UNVERIFIED`), WebView2 prod origin & CSP (`UNVERIFIED`) -> blocks `WP-5B-06`.
+  - `DEP-5B-02`: **Partially Validated** (`--api-key-file` `READ_ONCE_AT_STARTUP` passed in `b12864` router mode for `WP-5B-01`); `Host`-header rejection, socket inheritance, `/shutdown` remain **`UNVERIFIED`** -> blocks `WP-5B-03`, `WP-5B-05`.
+  - `DEP-5B-03`: **Partially Validated** (`dacl_option_c`, `MoveFileExW`, `FlushFileBuffers` API-level passed for `WP-5B-01` with `OBS-G1-01`); `Win32 JobObject`, `GetExtendedTcpTable`, `FILE_FLAG_OPEN_REPARSE_POINT`, AV filter interference, power-loss durability remain **`UNVERIFIED`** -> blocks `WP-5B-02`, `WP-5B-03`.
+  - `DEP-5B-04`: TPM 2.0 monotonic-counter feasibility **`UNVERIFIED`** -> blocks `WP-5B-05` only if `DEC-5B-01` Opt 3 chosen.
+  - `DEP-5B-05`: `App/vite.config.ts` dev port **`UNVERIFIED`** -> blocks `WP-5B-06`.
+  - `DEP-5B-06`: Local FLUX.2 runtime **`OUT OF SCOPE`** for MP-5B.
+
+---
+
+## 5. `WP-5B-01` `OBS-G1-01` Future Acceptance Criteria (Documented Only)
+
+Any future `WP-5B-01` production Win32/Rust ACE parser must satisfy all five criteria:
+1. Validate `ACE_HEADER.AceType` before casting to any ACE-specific structure.
+2. Validate `ACE_HEADER.AceSize` before reading ACE-specific fields.
+3. Validate buffer bounds and SID structure safely.
+4. Reject malformed or unsupported ACE types fail-closed without unsafe memory access.
+5. Preserve exact approved `DEC-5B-05` `Option C` DACL semantics (Current KAATYA user, `SYSTEM`, `Administrators`; protected DACL; inheritance disabled; explicit ACEs only; zero broad-access ACEs).
+
+---
+
+## 6. Shortest Legitimate Route to Closing Gate 0 & Gate 2
+
+1. **User Action (Single Response):** Approve/select `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` using `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md` Sec 6, and issue explicit scoped authorization for `WP-5B-01` implementation (or bounded `DEP-5B-02`/`03` probes for `WP-5B-02`/`03` first to minimize rework).
+2. **Scoped Implementation & Tests:** Execute `WP-5B-01` (with `OBS-G1-01` ACE validation) and pass `SEC-TEST-D01`–`D05`, `G01`–`G03` -> satisfies Gate 2 `WP-5B-01` runtime acceptance.
+3. **Downstream Dependency Probes & WPs:** Follow `PHASE_5_MASTER_DEPENDENCY_AND_VALIDATION_SEQUENCE.md` (`WP-5B-02` -> `03` -> `04` -> `05` -> `06` -> `07`).
