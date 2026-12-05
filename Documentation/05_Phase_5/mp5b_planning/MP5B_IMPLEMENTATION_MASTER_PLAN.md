@@ -74,7 +74,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** DACL policy (`DEC-5B-05` Option C) permits Current user + `SYSTEM` + `Administrators` with inheritance disabled and zero broad-access ACEs; do not broaden beyond these approved principals without a new decision. Best-effort unlink/delete + orphan cleanup only (no physical SSD/NTFS erasure claim). Although `DEC-5B-06` is `APPROVED — USER CONFIRMED — DESIGN ONLY`, engineering details (warning thresholds/escalation, mandatory-audit action classification, logger failure/fallback alert, recovery procedure, emergency records & concurrent writes, `90-day` vs `100 MiB` interaction) and `DEP-5B-02`/`03` remain unresolved/unverified; `WP-5B-01` is **not** implementation-ready.
 - **Acceptance Criteria & Tests:** `SEC-TEST-D01`–`D05`, `SEC-TEST-G01`–`G03` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Fail closed (abort launch, delete empty key file) on ACL verification error; startup orphan sweep removes stale `*.key` files safely without touching unrelated files.
-- **Authorization Gate:** Requires Gate 0 (Global) + Gate 1 (`DEP-5B-02`/`03` & `DEC-5B-06` engineering spec) + Gate 2.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `WP-5B-01`-scoped Gate 1 evidence closure (`CLOSED — ACCEPTED WITH OBSERVATION`; not overall Gate 1 passage) + `WP-5B-01` Gate 2 pre-implementation readiness review + separate explicit `WP-5B-01` implementation authorization *(Gate 3 runtime verification and Gate 4 final acceptance remain downstream)*.
 
 ### `WP-5B-02` — Handle-Based Filesystem & Reparse-Point Security Layer
 - **Scope & Controls:** `SEC-SC-11`, `SEC-SC-23-PROPOSED` (`SPR-F05`).
@@ -84,7 +84,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** Residual TOCTOU window remains on `llama-server.exe -m <path>` string handoff (mitigated by read-only `Models\` ACLs).
 - **Acceptance Criteria & Tests:** `SEC-TEST-E01`–`E04` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Close open handle immediately and abort I/O on any reparse-point or object-identity mismatch.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 approval.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `WP-5B-02` package-specific Gate 1 dependency validation (`DEP-5B-03` `FILE_FLAG_OPEN_REPARSE_POINT`: `UNVERIFIED`) + `WP-5B-02` Gate 2 pre-implementation readiness + separate explicit `WP-5B-02` implementation authorization *(Gate 3/Gate 4 remain downstream)*.
 
 ### `WP-5B-03` — Process Containment, Loopback Network, `Host`/Origin & One-Shot CLI Boundary
 - **Scope & Controls:** `SEC-SC-05`, `SEC-SC-06`, `SEC-SC-07`, `SEC-SC-08`, `SEC-SC-12`, `SEC-SC-13`, `SEC-SC-21-PROPOSED` (`SPR-F03`, partial `SPR-F01`).
@@ -94,7 +94,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** Layer 1 raw `Host` checks do not alone prove browser DNS-rebinding immunity (Layers 2/3 verified with `WP-5B-06`).
 - **Acceptance Criteria & Tests:** `SEC-TEST-C01`–`C05` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Terminate child immediately via JobObject on bind/PID mismatch, discard key, transition to `Failed`/`Unloaded`.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 approval.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `WP-5B-03` package-specific Gate 1 dependency validation (`DEP-5B-02` socket/`Host`, `DEP-5B-03` JobObject/`GetExtendedTcpTable`: `UNVERIFIED`) + `WP-5B-03` Gate 2 pre-implementation readiness + separate explicit `WP-5B-03` implementation authorization *(Gate 3/Gate 4 remain downstream)*.
 
 ### `WP-5B-04` — Model-Output Isolation, Tool Allowlisting & Destructive OS/FS Authorization Gate
 - **Scope & Controls:** `SEC-SC-16-PROPOSED`, `SEC-SC-17-PROPOSED` (clarifying `SEC-SC-11`, `12`) (`SPR-F01`).
@@ -104,7 +104,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** Must be active before any tool execution or Alternative B drain (`WP-5B-05`) is wired.
 - **Acceptance Criteria & Tests:** `SEC-TEST-A01`–`A05` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Fail closed on any schema/policy/token error; zero partial writes/deletes; emit redacted `SCR-11` audit record.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 approval.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `WP-5B-01`/`02` prerequisites + `WP-5B-04` Gate 2 pre-implementation readiness + separate explicit `WP-5B-04` implementation authorization *(Gate 3/Gate 4 remain downstream)*.
 
 ### `WP-5B-05` — Alternative B Coordinator Lifecycle, SQLite Checkpoints & `EventRouter` Security
 - **Scope & Controls:** `SEC-SC-14`, `SEC-SC-18-PROPOSED`, `SEC-SC-19-PROPOSED`, `SEC-SC-20-PROPOSED` (reconciling `SEC-SC-01`, `03`, `04`, `13`) (`SPR-F02`).
@@ -114,7 +114,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** `ANTI-ROLLBACK: NOT GUARANTEED — DESIGN DECISION / TRUST-ANCHOR DEPENDENCY OPEN`. A counter stored only inside SQLite is rolled back with SQLite, and a DPAPI-protected HMAC key alone does not establish rollback resistance against same-user compromise. HDD reload latency (`~10–35s` estimated) requires single-flight locking and responsive cancellation.
 - **Acceptance Criteria & Tests:** `SEC-TEST-B01`–`B06` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Uncommitted SQLite transactions roll back automatically; worker crash still restores `G+1` Coordinator cleanly; failed restart surfaces recovery banner without losing valid checkpoint.
-- **Authorization Gate:** Requires Gate 0 (Global) + `DEC-5B-01` + `DEC-5B-04` + Gate 1 + Gate 2.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `DEC-5B-01` + `DEC-5B-04` + `WP-5B-05` package-specific Gate 1 dependency validation (`DEP-5B-02` `/shutdown`, `DEP-5B-04` if Opt 3: `UNVERIFIED`) + `WP-5B-05` Gate 2 pre-implementation readiness + separate explicit `WP-5B-05` implementation authorization *(Gate 3/Gate 4 and `UD-MP4B-001` Alt B lifecycle validation remain downstream)*.
 
 ### `WP-5B-06` — Tauri v2 IPC, WebView2 CSP, Navigation & Origin Security
 - **Scope & Controls:** `SEC-SC-01`, `SEC-SC-02`, `SEC-SC-09`, `SEC-SC-10`, `SEC-SC-26-PROPOSED` (`SPR-F08`, Layer 2/3 of `SPR-F03`).
@@ -124,7 +124,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** Exact Windows 10 WebView2 production origin (`tauri.localhost` vs `tauri://localhost`) is `UNVERIFIED — FUTURE AUTHORIZED VALIDATION REQUIRED`.
 - **Acceptance Criteria & Tests:** `SEC-TEST-H01`–`H03` + Layer 2/3 `SEC-TEST-C03`, `C04` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Reject unauthorized window/origin IPC fail-closed; restore prior `App\` build if Tauri scaffold fails verification.
-- **Authorization Gate:** Requires Gate 0 + Gate 1 + Gate 2 approval.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `WP-5B-06` package-specific Gate 1 dependency validation (`DEP-5B-01` `App\src-tauri`, `DEP-5B-05` Vite port: `UNVERIFIED`) + `WP-5B-06` Gate 2 pre-implementation readiness + separate explicit `WP-5B-06` implementation authorization *(Gate 3/Gate 4 remain downstream)*.
 
 ### `WP-5B-07` — Hybrid Cloud Image-Generation Security & Spending Controls
 - **Scope & Controls:** `SEC-SC-24-PROPOSED` (`SPR-F06`, `UD-MP4B-005`, `SEC-002`).
@@ -134,7 +134,7 @@ WP-5B-01 (Secrets, DACLs & Redacted Logging)
 - **Risks & Interactions:** Per-operation user approval enforces a local consent boundary, and a SQLite local budget ledger provides accounting and best-effort budget enforcement only—**never a guaranteed hard spending cap while SQLite rollback resistance is unresolved** (restoring an older ledger snapshot resets local counters, and provider billing/reporting delays or timeout uncertainty can exceed local estimates). A hard provider-side cap requires a verified provider-side enforcement mechanism. DPAPI does not stop same-user malware.
 - **Acceptance Criteria & Tests:** `SEC-TEST-F01`–`F04` (`PLANNED ONLY / NOT EXECUTED`).
 - **Rollback / Recovery:** Abort before network I/O on missing confirmation, missing DPAPI key, or ledger corruption/unavailability; never fall back silently to unvalidated local FLUX.2.
-- **Authorization Gate:** Requires Gate 0 (Global) + `DEC-5B-02` + Gate 1 + Gate 2.
+- **Authorization Gate:** Requires Gate 0 (Category 1 Global) + `DEC-5B-02` + `WP-5B-01`/`04`/`05`/`06` + `WP-5B-07` Gate 2 pre-implementation readiness + separate explicit `WP-5B-07` implementation authorization *(Gate 3/Gate 4 remain downstream; `DEP-5B-06` local FLUX.2 `OUT OF SCOPE`)*.
 
 ---
 

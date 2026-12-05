@@ -31,11 +31,16 @@
 
 ### Gate 2 — Controlled Implementation Readiness
 - **Entry Criteria:**
-  1. Per-package prerequisite checklist verified complete before that package starts.
-  2. `i3-6100T` / `16 GB` RAM / HDD performance & bounded-queue constraints reviewed.
-  3. Backup, rollback, and recovery procedures defined for SQLite, `App\`, and `%LOCALAPPDATA%\KAATYA\`.
-  4. Zero unresolved critical dependencies silently carried forward for the authorized package.
-- **Current Status:** **`NOT PASSED — BLOCKED BY GATE 1`**
+  1. **Gate 0 passed** (`Category 1 Global Implementation Authorization`).
+  2. **Applicable Gate 1 readiness satisfied:** For `WP-5B-01`, the applicable prerequisite is its documented **`WP-5B-01`-scoped Gate 1 evidence closure (`CLOSED — ACCEPTED WITH OBSERVATION`)** — **not** overall Gate 1 passage. For downstream packages (`WP-5B-02`–`07`), their package-specific Gate 1 dependencies (`UNVERIFIED` / `BLOCKED`) must be resolved/mitigated first.
+  3. Per-package prerequisite checklist verified complete before that package starts.
+  4. `i3-6100T` / `16 GB` RAM / HDD performance & bounded-queue constraints reviewed.
+  5. Backup, rollback, and recovery procedures defined for SQLite, `App\`, and `%LOCALAPPDATA%\KAATYA\`.
+  6. Zero unresolved critical dependencies silently carried forward for the authorized package.
+- **Current Status:**
+  - **Overall Gate 2:** **`NOT PASSED`**.
+  - **`WP-5B-01` Gate 2 readiness:** Not yet passed; eligible for its package-specific controlled implementation readiness review only after Gate 0 passes (does not require overall Gate 1 passage, and does not require `WP-5B-01` implementation or Gate 3 runtime tests).
+  - **Downstream `WP-5B-02`–`07` Gate 2 readiness:** **`NOT PASSED`** — blocked by Gate 0, upstream WPs, and unverified package-specific Gate 1 dependencies.
 
 ### Gate 3 — Verification Readiness & Controlled Execution
 - **Entry Criteria:**

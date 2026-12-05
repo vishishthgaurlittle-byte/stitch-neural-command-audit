@@ -85,7 +85,8 @@ Any future `WP-5B-01` production Win32/Rust ACE parser must satisfy all five cri
 
 ## 6. Shortest Legitimate Route to Closing Gate 0 & Gate 2
 
-1. **User Action (Single Response):** Approve/select `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` using `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md` Sec 6 (or explicitly exclude `WP-5B-05`/`07`), and grant Category 1 Global Implementation Authorization -> **Gate 0 passes**.
-2. **Gate 2 Pre-Implementation Readiness:** Confirm `WP-5B-01` controlled implementation readiness (`P5-MP5B-PLAN-004`: policies, `OBS-G1-01` criteria, `i3-6100T`/HDD constraints, rollback/recovery) -> **Gate 2 passes**.
-3. **Scoped Implementation & Gate 3/4:** User grants separate explicit `WP-5B-01` implementation authorization -> implement `WP-5B-01` -> **Gate 3** runs `SEC-TEST-D01`–`D05`, `G01`–`G03` -> **Gate 4** acceptance.
-4. **Downstream Dependency Probes & WPs:** Follow `PHASE_5_MASTER_DEPENDENCY_AND_VALIDATION_SEQUENCE.md` (`WP-5B-02` -> `03` -> `04` -> `05` -> `06` -> `07`).
+1. User resolves or explicitly scopes out applicable Gate 0 decisions (`DEC-5B-01`, `02`, `04` in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`) and grants Category 1 Global Implementation Authorization -> **Gate 0 passes**.
+2. `WP-5B-01`-scoped Gate 1 evidence closure is recognized (`CLOSED — ACCEPTED WITH OBSERVATION`; already completed, no rerun).
+3. `WP-5B-01` Gate 2 controlled pre-implementation readiness review (`P5-MP5B-PLAN-004`: policies, `OBS-G1-01` 5-pt ACE criteria, `i3-6100T`/HDD constraints, rollback/recovery) -> **Gate 2 passes for `WP-5B-01`**.
+4. Separate explicit `WP-5B-01` implementation authorization -> `WP-5B-01` implementation -> **Gate 3** (`SEC-TEST-D01`–`D05`, `G01`–`G03`) -> **Gate 4** final acceptance.
+5. Downstream dependency probes & WPs: Follow `PHASE_5_MASTER_DEPENDENCY_AND_VALIDATION_SEQUENCE.md` (`WP-5B-02` -> `03` -> `04` -> `05` -> `06` -> `07`).

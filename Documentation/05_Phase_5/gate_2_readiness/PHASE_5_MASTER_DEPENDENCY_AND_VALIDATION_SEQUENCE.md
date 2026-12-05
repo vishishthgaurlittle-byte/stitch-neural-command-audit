@@ -58,7 +58,8 @@ All seven work packages remain **`NOT AUTHORIZED`**:
 
 ## 3. Recommended Dependency-Ordered Sequence (Minimizes Rework)
 
-1. **User Decisions & Gate 0:** Resolve `DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04` (`GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`) or scope `WP-5B-05`/`07` out, and grant Category 1 Global Implementation Authorization (**Gate 0 passes**).
-2. **Gate 2 Controlled Implementation Readiness (`WP-5B-01`):** Confirm `WP-5B-01` readiness (`OBS-G1-01` 5-pt ACE criteria, `i3-6100T`/HDD constraints, rollback/recovery) (**Gate 2 passes**).
-3. **Bounded Validation (Before `WP-5B-02`/`03`/`05`):** Authorize bounded probes for `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`, `JobObject`, `GetExtendedTcpTable`) and `DEP-5B-02` (`Host`, socket inheritance, `/shutdown`) — plus `DEP-5B-04` only if `DEC-5B-01` Opt 3 is chosen.
-4. **Scoped Implementation -> Gate 3 Verification -> Gate 4 Acceptance:** Separate explicit `WP-5B-01` auth -> implement `WP-5B-01` -> Gate 3 (`SEC-TEST-D01`–`D05`, `G01`–`G03`) -> Gate 4 -> `WP-5B-02` -> `03` -> `04` -> `05` (with `UD-MP4B-001` Alt B validation) -> `06` -> `07`.
+1. User resolves or explicitly scopes out applicable Gate 0 decisions (`DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04` in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`) and grants Category 1 Global Implementation Authorization -> **Gate 0 passes**.
+2. `WP-5B-01`-scoped Gate 1 evidence closure is recognized (`CLOSED — ACCEPTED WITH OBSERVATION`; already completed, no rerun).
+3. `WP-5B-01` Gate 2 controlled pre-implementation readiness review (`OBS-G1-01` 5-pt ACE criteria, `i3-6100T`/HDD constraints, rollback/recovery) -> **Gate 2 passes for `WP-5B-01`**.
+4. Separate explicit `WP-5B-01` implementation authorization -> `WP-5B-01` implementation -> **Gate 3** (`SEC-TEST-D01`–`D05`, `G01`–`G03`) -> **Gate 4** final acceptance.
+5. Bounded validation before `WP-5B-02`/`03`/`05`: authorize bounded probes for `DEP-5B-03` (`FILE_FLAG_OPEN_REPARSE_POINT`, `JobObject`, `GetExtendedTcpTable`), `DEP-5B-02` (`Host`, socket inheritance, `/shutdown`), and `DEP-5B-04` (only if `DEC-5B-01` Opt 3 chosen) -> `WP-5B-02` -> `03` -> `04` -> `05` (with `UD-MP4B-001` Alt B validation) -> `06` -> `07`.

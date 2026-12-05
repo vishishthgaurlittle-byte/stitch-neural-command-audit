@@ -9,14 +9,14 @@
   - MP-5B Planning Closeout: `ac477b0156a5c24366342785d75333c6de2ef35f` (`CLOSED — USER ACCEPTED`)
   - Gate 1 Validation-Only Authorization Baseline: `a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`
   - Gate 1 Evidence Baseline: `62876853b6491bbdfdd3a3ec4f541871cd3e764e` (`CLOSED — ACCEPTED WITH OBSERVATION`)
-  - Prior Gate 0/Gate 2 Documentation Revision: `6a11b910818a67c393b9088eb10d426d70ce57fe`
+  - Prior Gate 0/Gate 2 Documentation Revision: `78b83d262324aaf963686e3542b035c0efbc0886`
   - Authoritative Gate Order Reference: `PHASE_5_AUTHORITATIVE_GATE_ORDER_AND_AUTHORIZATION_MATRIX.md` (`P5-MP5B-PLAN-004`)
   - Historical Proposal Record Note: `GATE_0_GLOBAL_AUTHORIZATION_PROPOSAL.md` (`P5-GATE0-PROP-001`) remains an unsigned historical record used solely as the scope reference for the narrow Gate 1 validation-only authorization (`a2ffa28a9c6ae8a7da0b5ec4085ea77ed43e301f`), not Category 1 Global Implementation Authorization.
 - **Gate 0 Status:** **`NOT PASSED`** *(Awaiting Category 1 Global Implementation Authorization and open Gate 0/Gate 2 prerequisites)*
 - **Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`** *(Blocked by Gate 0 & unverified downstream dependencies)*
 - **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** *(`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01` recorded)*
 - **Downstream `WP-5B-02`–`07` Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`**
-- **Gate 2 Status:** **`NOT PASSED`**
+- **Gate 2 Status:** **`NOT PASSED`** *(Overall Gate 2 `NOT PASSED`; `WP-5B-01` Gate 2 readiness is eligible for its package-specific pre-implementation review only after Gate 0 passes)*
 - **MP-5B Planning Documentation Status:** **`CLOSED — USER ACCEPTED`**
 - **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**
 
@@ -39,11 +39,17 @@
      - `UD-MP4B-003`: Test-all-three Coordinator candidates policy is **approved**; all three have been tested; **final Coordinator model selection remains pending** (`NOT SELECTED`) the user's choice.
      - `UD-MP4B-004`: Review the security plan before building is **approved**.
      - `UD-MP4B-005`: Hybrid online-first image generation, local generation later is **approved** *(product direction only; not implementation authorization)*.
-3. **Why Gate 0 and Gate 2 Remain `NOT PASSED`:**
-   - **Unresolved Gate 0 Decisions:** `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` (`USER DECISION REQUIRED` — packaged in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`).
-   - **Outstanding Validation & Pending Later Selections:** `UD-MP4B-001` Alternative B lifecycle validation (`OUTSTANDING`); `UD-MP4B-002` numeric memory reserve (`NOT APPROVED`); `UD-MP4B-003` final Coordinator model (`NOT SELECTED`).
-   - Dependency validation is incomplete: `DEP-5B-02` and `DEP-5B-03` are **partially validated** only (for `WP-5B-01` Gate 1 subcomponents), while `DEP-5B-01` (`BLOCKED`/`UNVERIFIED`, `APP_SRC_TAURI_EXISTS=False`), `DEP-5B-04` (`UNVERIFIED`), `DEP-5B-05` (`UNVERIFIED`), and remaining subcomponents of `DEP-5B-02`/`03` remain `UNVERIFIED`; `DEP-5B-06` is `OUT OF SCOPE`.
+3. **Why Gate 0 Has Not Passed Today (Global Blockers Only):**
+   - **Category 1 Global Implementation Authorization Not Granted:** Explicit user approval of global MP-5B implementation scope, WP exclusions, `TB-1`–`TB-6`, `WP-5B-01`->`07` order, rollback/recovery expectations, and permitted files/subsystems (`P5-MP5B-PLAN-004`) has not been granted.
+   - **Unresolved Gate 0 User Decisions:** `DEC-5B-01`, `DEC-5B-02`, and `DEC-5B-04` (`USER DECISION REQUIRED` — packaged in `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`) must be resolved or explicitly scoped out of the initial authorization where their dependent packages (`WP-5B-05`, `WP-5B-07`) are excluded.
    - **No implementation authorization has been issued** for any work package (`WP-5B-01` through `WP-5B-07`).
+4. **Package-Specific Technical Prerequisites (Do Not Block Gate 0 When Affected WPs Are Excluded):**
+   - `DEP-5B-01` and `DEP-5B-05`: `WP-5B-06` only.
+   - `DEP-5B-02`: `WP-5B-01` key-read timing (`READ_ONCE_AT_STARTUP`) passed bounded Gate 1; `Host`, socket inheritance (`WP-5B-03`), and `/shutdown` (`WP-5B-05`) remain `UNVERIFIED`.
+   - `DEP-5B-03`: `WP-5B-01` bounded API feasibility (`dacl_option_c`, `MoveFileExW`, API-level `FlushFileBuffers`) passed Gate 1 with `OBS-G1-01`; `FILE_FLAG_OPEN_REPARSE_POINT` (`WP-5B-02`), `Win32 JobObject`, and `GetExtendedTcpTable` (`WP-5B-03`) remain `UNVERIFIED`.
+   - `DEP-5B-04`: Conditional `WP-5B-05` requirement only if `DEC-5B-01` TPM Option 3 is selected.
+   - `UD-MP4B-001` lifecycle validation: `WP-5B-05` (`OUTSTANDING`); `UD-MP4B-002` numeric reserve (`NOT APPROVED`) and `UD-MP4B-003` final model (`NOT SELECTED`) remain pending later user selections.
+   - `DEP-5B-06`: `OUT OF SCOPE` for MP-5B.
 
 ---
 

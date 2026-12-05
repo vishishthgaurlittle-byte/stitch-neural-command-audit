@@ -7,7 +7,7 @@
 **Overall Gate 1 Formal Status (`P5-MP5B-PLAN-004`):** **`NOT PASSED`** *(Blocked by Gate 0 & unverified downstream dependencies)*  
 **`WP-5B-01`-Scoped Gate 1 Evidence Closure:** **`CLOSED — ACCEPTED WITH OBSERVATION`** (`62876853b6491bbdfdd3a3ec4f541871cd3e764e`, `OBS-G1-01`)  
 **Downstream `WP-5B-02`–`07` Gate 1 Status:** **`UNVERIFIED` / `BLOCKED`**  
-**Gate 2 Status:** **`NOT PASSED`**  
+**Gate 2 Status:** **`NOT PASSED`** *(Overall Gate 2 `NOT PASSED`; `WP-5B-01` Gate 2 readiness is eligible for its package-specific readiness review only after Gate 0 passes)*  
 **Work Packages `WP-5B-01` through `WP-5B-07`:** **`NOT AUTHORIZED`**  
 **Implementation Authorization Confirmation:** **NO IMPLEMENTATION AUTHORIZATION HAS BEEN GRANTED.**
 
@@ -116,7 +116,13 @@
 - **Shortest Legitimate Route to Gate 0 Passage:**
   1. User approves/selects `DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04` (from `GATE_0_REMAINING_USER_DECISIONS_PACKAGE.md`) **or** explicitly scopes initial Gate 0 authorization to `WP-5B-01` while keeping `WP-5B-05`/`07` excluded.
   2. User signs Category 1 Global Implementation Authorization (scope, exclusions, `TB-1`–`TB-6`, `WP-5B-01`->`07` order, rollback/recovery expectations, permitted files/subsystems).
-- **Shortest Legitimate Route to Gate 2 Passage (for `WP-5B-01`):**
-  1. Gate 0 passes.
-  2. Gate 2 review confirms `WP-5B-01` controlled implementation readiness (policies `DEC-5B-03`/`05`/`06` + `G2-DEC-01`–`07`, `OBS-G1-01` 5-pt ACE criteria, `i3-6100T`/HDD constraints, rollback/recovery plan) -> **Gate 2 passes for `WP-5B-01`**.
-  3. User grants separate explicit scoped `WP-5B-01` implementation authorization -> implement `WP-5B-01` -> Gate 3 executes `SEC-TEST-D01`–`D05` & `G01`–`G03` -> Gate 4 acceptance.
+- **Shortest Legitimate Route to Gate 2 Passage (for `WP-5B-01` — 9-Step Non-Circular Sequence):**
+  1. User resolves or explicitly scopes out applicable Gate 0 decisions (`DEC-5B-01`, `DEC-5B-02`, `DEC-5B-04`).
+  2. User grants Category 1 Global Implementation Authorization.
+  3. **Gate 0 passes.**
+  4. `WP-5B-01`-scoped Gate 1 evidence closure is recognized (`CLOSED — ACCEPTED WITH OBSERVATION`; already completed, no rerun).
+  5. **`WP-5B-01` Gate 2 controlled pre-implementation readiness review** (`OBS-G1-01` 5-pt ACE criteria, `i3-6100T`/HDD constraints, rollback/recovery plan) -> **Gate 2 passes for `WP-5B-01`**.
+  6. User grants **separate explicit `WP-5B-01` implementation authorization**.
+  7. `WP-5B-01` implementation.
+  8. **Gate 3** controlled runtime verification (`SEC-TEST-D01`–`D05`, `G01`–`G03`).
+  9. **Gate 4** final acceptance.
